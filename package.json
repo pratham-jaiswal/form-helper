@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run --exclude tests/live/**",
+    "test:coverage": "vitest run --exclude tests/live/** --coverage --coverage.reporter=lcov --coverage.reporter=text",
+    "test:live": "vitest run tests/live"
   },
   "dependencies": {
     "google-auth-library": "^11.4.1",
@@ -24,6 +26,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
     "jsdom": "^29.1.1",

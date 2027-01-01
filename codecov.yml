@@ -1,0 +1,7 @@
+ignore:
+  - ".github/**"
+  - "vitest.config.mts"
+  - "next.config.ts"
+  - "eslint.config.mjs"
+  - "src/app/layout.tsx"
+  - "tests/**"
