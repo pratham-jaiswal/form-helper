@@ -1,19 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Ban, Check, CheckCircle2, ChevronDown, ExternalLink, Globe2, Languages, LockKeyhole, Mic, MicOff, Moon, Sun, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Ban, Check, CheckCircle2, ExternalLink, Globe2, LockKeyhole, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
 import { z } from "zod";
+import { Navbar } from "../components/Navbar";
 import { PreviewView, type FormResponseEntry, type LookupAccess, type LookupEntry, type SharingMode } from "../components/PreviewView";
 import { SuccessView, type FormResult } from "../components/SuccessView";
+import { useLanguage } from "../hooks/use-language";
 import { useVoiceAssistant } from "../hooks/use-voice-assistant";
-import {
-  CONTOUR_WAVE_CONFIG,
-  buildTopographicContours,
-  buildWaveClipKeyframes,
-  evaluateCubicBezier,
-} from "../lib/contour-wave";
 import { formSpecSchema, type FormSpec } from "../lib/form-spec";
-import { getLanguageMeta, isSupportedLanguage, supportedLanguages, translations, type Language } from "../lib/i18n";
+import { isSupportedLanguage, translations } from "../lib/i18n";
 import { mergeSharingEmails } from "../lib/sharing-emails";
 
 type Message = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string }[] };
@@ -21,7 +17,7 @@ type ExistingForm = { id: string; name: string; modifiedTime?: string };
 type ToastItem = { id: string; message: string; tone: "error" | "info"; expanded?: boolean };
 
 export default function Home() {
-  const [language, setLanguage] = useState<Language>("en");
+  const [language, setLanguage] = useLanguage("en");
   const [messages, setMessages] = useState<Message[]>([]);
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState<FormSpec | null>(null);
@@ -32,9 +28,6 @@ export default function Home() {
   const [connecting, setConnecting] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const [sound, setSound] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [themeToggling, setThemeToggling] = useState(false);
   const [webSearch, setWebSearch] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
@@ -60,17 +53,6 @@ export default function Home() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const operationId = useRef<string | null>(null);
-  const langMenuRef = useRef<HTMLDivElement>(null);
-  const themeBtnRef = useRef<HTMLButtonElement>(null);
-  const contourOverlayRef = useRef<HTMLDivElement>(null);
-  const contourCanvasRef = useRef<HTMLCanvasElement>(null);
-  const contourAnimRef = useRef<{
-    runId: number;
-    rafId: number | null;
-    clipAnim: Animation | null;
-    iconTimer: number | null;
-    vt: { skipTransition?: () => void } | null;
-  }>({ runId: 0, rafId: null, clipAnim: null, iconTimer: null, vt: null });
   const transcriptEnd = useRef<HTMLDivElement>(null);
   const viewHeading = useRef<HTMLHeadingElement>(null);
   const pushToast = useCallback((toastMessage: string, tone: "error" | "info" = "error") => {
@@ -130,7 +112,7 @@ export default function Home() {
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, [pushToast]);
+  }, [pushToast, setLanguage]);
 
   useEffect(() => {
     if (!email) return;
@@ -161,311 +143,6 @@ export default function Home() {
     }, query ? 350 : 0);
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [email, lookupAccess.contacts, preview, sharingEmailInput, sharingMode, showError, text.lookupUnavailable]);
-
-  useEffect(() => {
-    const syncTheme = () => {
-      const saved = localStorage.getItem("formhelper-theme");
-      const resolved = saved === "dark" || saved === "light"
-        ? saved
-        : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      document.documentElement.dataset.theme = resolved;
-      setTheme(resolved);
-    };
-    syncTheme();
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSystemChange = () => { if (!localStorage.getItem("formhelper-theme")) syncTheme(); };
-    media.addEventListener("change", onSystemChange);
-    const contourState = contourAnimRef.current;
-    return () => {
-      media.removeEventListener("change", onSystemChange);
-      contourState.runId += 1;
-      if (contourState.rafId !== null) window.cancelAnimationFrame(contourState.rafId);
-      if (contourState.iconTimer !== null) window.clearTimeout(contourState.iconTimer);
-      contourState.clipAnim?.cancel();
-    };
-  }, []);
-
-  function applyTheme(next: "light" | "dark") {
-    localStorage.setItem("formhelper-theme", next);
-    document.documentElement.dataset.theme = next;
-    setTheme(next);
-  }
-
-  function cleanupContourOverlay() {
-    const overlay = contourOverlayRef.current;
-    if (overlay) {
-      overlay.classList.remove("is-active");
-      try {
-        (overlay as HTMLDivElement & { hidePopover?: () => void }).hidePopover?.();
-      } catch {
-        // Ignore if popover is not currently open or unsupported
-      }
-    }
-    const canvas = contourCanvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (canvas && ctx) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-  }
-
-  function runContourLinesAnimation(
-    runId: number,
-    nextTheme: "light" | "dark",
-    width: number,
-    height: number,
-    originX: number,
-    originY: number,
-    maxCornerDist: number,
-    seed: number,
-    onMidpoint?: () => void,
-    onComplete?: () => void,
-  ) {
-    const overlay = contourOverlayRef.current;
-    const canvas = contourCanvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!overlay || !canvas || !ctx) {
-      onMidpoint?.();
-      onComplete?.();
-      return;
-    }
-
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-
-    const levels = buildTopographicContours(
-      width,
-      height,
-      originX,
-      originY,
-      maxCornerDist,
-      CONTOUR_WAVE_CONFIG,
-      seed,
-    );
-
-    overlay.classList.add("is-active");
-    try {
-      (overlay as HTMLDivElement & { showPopover?: () => void }).showPopover?.();
-    } catch {
-      // Fallback to fixed positioning when popover API is unavailable
-    }
-
-    const strokeRgb = nextTheme === "dark" ? "rgb(203, 213, 225)" : "rgb(51, 65, 85)";
-    const startTime = performance.now();
-    const {
-      durationMs,
-      baseOpacity,
-      minorStrokeWidth,
-      majorStrokeWidth,
-      terrainAmplitude,
-      leadBand,
-      trailBand,
-      easing,
-    } = CONTOUR_WAVE_CONFIG;
-    const maxSweep = 1 + terrainAmplitude + 0.08;
-    let midpointFired = false;
-
-    const tick = (now: number) => {
-      if (contourAnimRef.current.runId !== runId) return;
-
-      const raw = Math.min(1, (now - startTime) / durationMs);
-      const eased = evaluateCubicBezier(raw, easing);
-
-      if (!midpointFired && raw >= 0.34) {
-        midpointFired = true;
-        onMidpoint?.();
-      }
-
-      const fadeIn = Math.min(1, raw / 0.1);
-      const fadeOut = raw > 0.72 ? Math.max(0, 1 - (raw - 0.72) / 0.28) : 1;
-      const envelope = fadeIn * fadeOut;
-      const waveFront = eased * maxSweep;
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      ctx.strokeStyle = strokeRgb;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      if (envelope > 0.005) {
-        for (let i = 0; i < levels.length; i++) {
-          const level = levels[i];
-          const diff = level.elevation - waveFront;
-          if (diff > leadBand || diff < -trailBand) continue;
-
-          const norm = diff >= 0 ? 1 - diff / leadBand : 1 + diff / trailBand;
-          const bandAlpha = norm * norm * (3 - 2 * norm);
-          const weight = level.isMajor ? 1 : 0.62;
-          const alpha = baseOpacity * weight * bandAlpha * envelope;
-
-          if (alpha <= 0.01) continue;
-
-          ctx.lineWidth = level.isMajor ? majorStrokeWidth : minorStrokeWidth;
-          ctx.globalAlpha = alpha;
-          ctx.stroke(level.path);
-        }
-      }
-      ctx.globalAlpha = 1;
-
-      if (raw < 1) {
-        contourAnimRef.current.rafId = window.requestAnimationFrame(tick);
-      } else {
-        contourAnimRef.current.rafId = null;
-        cleanupContourOverlay();
-        onComplete?.();
-      }
-    };
-
-    contourAnimRef.current.rafId = window.requestAnimationFrame(tick);
-  }
-
-  function toggleTheme() {
-    if (themeToggling) return;
-    const next = theme === "dark" ? "light" : "dark";
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) {
-      applyTheme(next);
-      return;
-    }
-
-    const state = contourAnimRef.current;
-    state.runId += 1;
-    const runId = state.runId;
-
-    if (state.rafId !== null) {
-      window.cancelAnimationFrame(state.rafId);
-      state.rafId = null;
-    }
-    if (state.iconTimer !== null) {
-      window.clearTimeout(state.iconTimer);
-      state.iconTimer = null;
-    }
-    state.clipAnim?.cancel();
-    state.clipAnim = null;
-    state.vt?.skipTransition?.();
-    state.vt = null;
-    cleanupContourOverlay();
-
-    const root = document.documentElement;
-    delete root.dataset.contourWave;
-    root.classList.remove("contour-wave-fallback");
-
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const rect = themeBtnRef.current?.getBoundingClientRect();
-    const originX = rect ? rect.left + rect.width / 2 : width - 96;
-    const originY = rect ? rect.top + rect.height / 2 : 30;
-    const maxCornerDist = Math.hypot(
-      Math.max(originX, width - originX),
-      Math.max(originY, height - originY),
-    );
-    const seed = (runId * 13.37) % 1000;
-
-    root.dataset.contourWave = next;
-    setThemeToggling(true);
-
-    // Precompute keyframes & contours before starting the transition to avoid frame-0 stall
-    const precomputedKeyframes = buildWaveClipKeyframes(
-      width,
-      height,
-      originX,
-      originY,
-      maxCornerDist,
-      CONTOUR_WAVE_CONFIG,
-      seed,
-    );
-
-    const docWithVT = document as Document & {
-      startViewTransition?: (callback: () => void) => {
-        ready: Promise<void>;
-        finished: Promise<void>;
-        skipTransition?: () => void;
-      };
-    };
-
-    if (typeof docWithVT.startViewTransition === "function") {
-      const transition = docWithVT.startViewTransition(() => {
-        applyTheme(next);
-      });
-      state.vt = transition;
-
-      transition.ready
-        .then(() => {
-          if (contourAnimRef.current.runId !== runId) return;
-
-          state.clipAnim = root.animate(precomputedKeyframes, {
-            duration: CONTOUR_WAVE_CONFIG.durationMs,
-            easing: "linear",
-            fill: "forwards",
-            pseudoElement: "::view-transition-new(root)",
-          });
-
-          runContourLinesAnimation(
-            runId,
-            next,
-            width,
-            height,
-            originX,
-            originY,
-            maxCornerDist,
-            seed,
-          );
-        })
-        .catch(() => {
-          if (contourAnimRef.current.runId === runId) {
-            cleanupContourOverlay();
-            setThemeToggling(false);
-          }
-        });
-
-      transition.finished.finally(() => {
-        if (contourAnimRef.current.runId !== runId) return;
-        state.clipAnim?.cancel();
-        state.clipAnim = null;
-        state.vt = null;
-        cleanupContourOverlay();
-        delete root.dataset.contourWave;
-        setThemeToggling(false);
-      });
-      return;
-    }
-
-    // Graceful fallback when View Transitions API is unavailable
-    root.classList.add("contour-wave-fallback");
-    runContourLinesAnimation(
-      runId,
-      next,
-      width,
-      height,
-      originX,
-      originY,
-      maxCornerDist,
-      seed,
-      () => applyTheme(next),
-      () => {
-        delete root.dataset.contourWave;
-        root.classList.remove("contour-wave-fallback");
-        setThemeToggling(false);
-      },
-    );
-  }
-
-  useEffect(() => {
-    if (!langMenuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!langMenuRef.current?.contains(event.target as Node)) setLangMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLangMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [langMenuOpen]);
 
   useEffect(() => { transcriptEnd.current?.scrollIntoView({ block: "nearest" }); }, [messages, busy]);
 
@@ -723,66 +400,10 @@ export default function Home() {
 
   return (
     <div className="app" lang={language}>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand"><span className="brand-mark" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><span>FormHelper</span></div>
-          <div className="top-controls">
-            {email && (
-              <div className="account-pill">
-                <span className="account-pill-email" title={email}>{email}</span>
-                <button type="button" className="account-pill-action" onClick={signOut}>{text.signOut}</button>
-              </div>
-            )}
-            <div className="language-menu" ref={langMenuRef}>
-              <button
-                type="button"
-                className="language-trigger"
-                aria-label={text.language}
-                aria-haspopup="listbox"
-                aria-expanded={langMenuOpen}
-                onClick={() => setLangMenuOpen((open) => !open)}
-              >
-                <Languages size={16} aria-hidden="true" />
-                <span>{getLanguageMeta(language).label}</span>
-                <ChevronDown size={14} aria-hidden="true" />
-              </button>
-              {langMenuOpen && (
-                <ul className="language-popover" role="listbox" aria-label={text.language}>
-                  {supportedLanguages.map((entry) => (
-                    <li key={entry.code}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={entry.code === language}
-                        onClick={() => {
-                          setLanguage(entry.code);
-                          setLangMenuOpen(false);
-                        }}
-                      >
-                        <span>{entry.label}</span>
-                        {entry.code === language && <Check size={14} aria-hidden="true" />}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <button
-              ref={themeBtnRef}
-              type="button"
-              disabled={themeToggling}
-              className={`icon-button theme-toggle${themeToggling ? " is-toggling" : ""}`}
-              aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
-              title={theme === "dark" ? text.lightTheme : text.darkTheme}
-              onClick={toggleTheme}
-            >
-              <span className="theme-toggle-icon" aria-hidden="true">
-                {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-              </span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <Navbar
+        language={language}
+        onLanguageChange={setLanguage}
+      />
 
       <main className="workspace">
         {result ? (
@@ -851,6 +472,12 @@ export default function Home() {
           <section className="conversation-view" aria-labelledby="conversation-title">
             <div className="intro"><div><h1 id="conversation-title">{text.title}</h1><p>{text.subtitle}</p></div><span className="privacy-note"><LockKeyhole size={15} />{email ? text.private : text.privateLoggedOut}</span></div>
             {!email && <div className="auth-banner"><span>{text.signInPrompt}</span><button type="button" className="button primary compact" disabled={connecting} onClick={() => connectGoogle()}>{connecting ? text.connecting : text.connect}</button></div>}
+            {email && (
+              <div className="chat-account-bar">
+                <span className="chat-account-email" title={email}>{email}</span>
+                <button type="button" className="button secondary compact" onClick={signOut}>{text.signOut}</button>
+              </div>
+            )}
             {email && <div className="existing-form-bar"><label htmlFor="existing-form">{text.existing}</label><div><select id="existing-form" value={selectedFormId} onChange={(event) => setSelectedFormId(event.target.value)} disabled={busy}><option value="">{text.chooseExisting}</option>{existingForms.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}</select><button type="button" className="button secondary compact" onClick={openExistingForm} disabled={!selectedFormId || busy}>{text.openExisting}</button></div></div>}
             <div className="conversation" aria-live="polite" aria-relevant="additions text">
               <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble">{text.greeting}</div></div>
@@ -935,14 +562,6 @@ export default function Home() {
           </section>
         )}
       </main>
-      <div
-        ref={contourOverlayRef}
-        popover="manual"
-        className="contour-wave-overlay"
-        aria-hidden="true"
-      >
-        <canvas ref={contourCanvasRef} className="contour-wave-canvas" />
-      </div>
       {toasts.length > 0 && (
         <div className="toast-stack" aria-live="polite">
           {toasts.map((toast, idx) => (

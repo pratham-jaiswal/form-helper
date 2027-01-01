@@ -29,9 +29,31 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const year = new Date().getFullYear();
+  const yearLabel = year > 2026 ? `2026–${year}` : "2026";
   return (
     <html lang="en" className={`${manrope.variable} ${devanagari.variable}`} suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="site-footer">
+          <p className="footer-main">
+            <span className="footer-brand">© {yearLabel} FormHelper</span>
+
+            <span className="footer-builtby">
+              by Pratham Jaiswal (MaxxDevs)
+            </span>
+
+            <a
+              className="footer-support"
+              href="https://www.patreon.com/collection/1819237"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Support Me
+            </a>
+          </p>
+        </footer>
+      </body>
     </html>
   );
 }
