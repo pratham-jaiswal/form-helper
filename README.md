@@ -88,9 +88,6 @@ Create `.env` from [`.env.example`](./.env.example).
 - **Rate Limiting & Validation:** API routes enforce per-user per-minute rate limits (`withinRateLimit`) and strict `zod` request/form-spec validation.
 - **Invite-Only Access:** Keep the Google OAuth consent screen in **Testing** mode with approved **Test users** to restrict who can sign in and use your API quotas.
 
-## Production (Vercel)
-
-Set the environment variables above in Vercel (with `SITE_URL=https://<your-app>.vercel.app`, leaving `REDIS_KEY_PREFIX` unset) and add `https://<your-app>.vercel.app/api/auth/google/callback` to Google Cloud Console's **Authorized redirect URIs**.
 
 ## License
 
