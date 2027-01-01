@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import { getGoogleConfig } from "../../../../../lib/google-config.ts";
 import { createGoogleClient, getAuthorizationUrl } from "../../../../../lib/google-oauth.ts";
 import { requestIdentity } from "../../../../../lib/request-auth.ts";
-import { getSession } from "../../../../../lib/session.ts";
 
 export const runtime = "nodejs";
 
@@ -13,6 +12,7 @@ export async function POST(request: Request) {
   if (access !== null && access !== "contacts" && access !== "groups") return Response.json({ error: "Invalid request" }, { status: 400 });
   try {
     const config = getGoogleConfig({ clientId: process.env.GCP_CLIENT_ID, clientSecret: process.env.GCP_CLIENT_SECRET, origin: process.env.SITE_URL, production: process.env.NODE_ENV === "production" });
+    const { getSession } = await import("../../../../../lib/session.ts");
     const session = await getSession();
     const { codeVerifier, codeChallenge } = await createGoogleClient(config).generateCodeVerifierAsync();
     if (!codeChallenge) throw new Error("PKCE unavailable");

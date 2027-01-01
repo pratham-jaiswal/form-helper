@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { getGoogleConfig } from "@/lib/google-config";
-import { createGoogleClient } from "@/lib/google-oauth";
-import { requestIdentity } from "@/lib/request-auth";
-import { loadGoogleCredentials, storeGoogleCredentials } from "@/lib/session";
+import { getGoogleConfig } from "../../../../../lib/google-config.ts";
+import { createGoogleClient } from "../../../../../lib/google-oauth.ts";
+import { requestIdentity } from "../../../../../lib/request-auth.ts";
 
 export const runtime = "nodejs";
 
@@ -13,6 +12,7 @@ export async function GET(request: Request, context: { params: Promise<{ formId:
   if (!/^[A-Za-z0-9_-]{10,256}$/.test(formId)) return Response.json({ error: "Invalid form" }, { status: 400 });
 
   try {
+    const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
     if (!credentials) return Response.json({ error: "Google account not connected" }, { status: 401 });
 

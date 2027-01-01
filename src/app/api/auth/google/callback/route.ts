@@ -1,7 +1,6 @@
 import { getGoogleConfig } from "../../../../../lib/google-config.ts";
 import { createGoogleClient, googleScopes, validOAuthState } from "../../../../../lib/google-oauth.ts";
 import { requestIdentity } from "../../../../../lib/request-auth.ts";
-import { getSession, loadGoogleCredentials, storeGoogleCredentials } from "../../../../../lib/session.ts";
 
 export const runtime = "nodejs";
 
@@ -11,6 +10,7 @@ export async function GET(request: Request) {
   const callback = new URL(request.url);
   const origin = process.env.SITE_URL ?? "http://localhost:3000";
   try {
+    const { getSession, loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../../lib/session.ts");
     const session = await getSession();
     const pending = session.pending;
     if (!validOAuthState(pending, callback.searchParams.get("state"), owner)) return new Response("Invalid sign-in request", { status: 403 });

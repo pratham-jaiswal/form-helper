@@ -5,7 +5,6 @@ import { createGoogleClient } from "../../../../lib/google-oauth.ts";
 import { buildFormUpdates } from "../../../../lib/google-forms.ts";
 import { requestIdentity } from "../../../../lib/request-auth.ts";
 import { readJsonBody } from "../../../../lib/request-body.ts";
-import { loadGoogleCredentials, storeGoogleCredentials } from "../../../../lib/session.ts";
 
 export const runtime = "nodejs";
 
@@ -22,6 +21,7 @@ const updateSchema = z.strictObject({
 });
 
 async function authorizedClient() {
+  const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../lib/session.ts");
   const credentials = await loadGoogleCredentials();
   if (!credentials) throw new Error("Google account not connected");
   const config = getGoogleConfig({

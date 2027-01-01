@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Ban, Check, CheckCircle2, ChevronDown, ExternalLink, Globe2, Languages, LockKeyhole, Mic, MicOff, Moon, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { z } from "zod";
 import { PreviewView, type FormResponseEntry, type LookupAccess, type LookupEntry, type SharingMode } from "../components/PreviewView";
@@ -73,8 +73,24 @@ export default function Home() {
   }>({ runId: 0, rafId: null, clipAnim: null, iconTimer: null, vt: null });
   const transcriptEnd = useRef<HTMLDivElement>(null);
   const viewHeading = useRef<HTMLHeadingElement>(null);
-  const voice = useVoiceAssistant(language, (text) => setMessage((previous) => previous ? `${previous} ${text}` : text));
+  const pushToast = useCallback((toastMessage: string, tone: "error" | "info" = "error") => {
+    const id = crypto.randomUUID();
+    setToasts((previous) => [...previous.slice(-3), { id, message: toastMessage, tone }]);
+    window.setTimeout(() => {
+      setToasts((previous) => previous.filter((item) => item.id !== id));
+    }, 4500);
+  }, []);
+
+  const showError = useCallback((msg: string) => {
+    pushToast(msg, "error");
+  }, [pushToast]);
+
   const text = translations[language];
+  const voice = useVoiceAssistant(
+    language,
+    (transcript) => setMessage((previous) => previous ? `${previous} ${transcript}` : transcript),
+    (err) => showError(err.includes(" ") ? err : text.voiceError),
+  );
 
   useEffect(() => {
     let active = true;
@@ -114,7 +130,7 @@ export default function Home() {
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [pushToast]);
 
   useEffect(() => {
     if (!email) return;
@@ -137,11 +153,14 @@ export default function Home() {
         const entries = z.array(z.object({ name: z.string(), email: z.string().email() })).max(30).parse(data.contacts);
         if (!controller.signal.aborted) { setContactMatches({ query, entries }); setContactStatus("idle"); }
       } catch {
-        if (!controller.signal.aborted) setContactStatus("error");
+        if (!controller.signal.aborted) {
+          setContactStatus("error");
+          showError(text.lookupUnavailable);
+        }
       }
     }, query ? 350 : 0);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [email, lookupAccess.contacts, preview, sharingEmailInput, sharingMode]);
+  }, [email, lookupAccess.contacts, preview, sharingEmailInput, sharingMode, showError, text.lookupUnavailable]);
 
   useEffect(() => {
     const syncTheme = () => {
@@ -457,24 +476,12 @@ export default function Home() {
     }
   }, [preview, result]);
 
-  function pushToast(toastMessage: string, tone: "error" | "info" = "error") {
-    const id = crypto.randomUUID();
-    setToasts((previous) => [...previous.slice(-3), { id, message: toastMessage, tone }]);
-    window.setTimeout(() => {
-      setToasts((previous) => previous.filter((item) => item.id !== id));
-    }, 4500);
-  }
-
   function toggleToastExpand(id: string) {
     setToasts((previous) => previous.map((item) => item.id === id ? { ...item, expanded: !item.expanded } : item));
   }
 
   function dismissToast(id: string) {
     setToasts((previous) => previous.filter((item) => item.id !== id));
-  }
-
-  function showError(msg: string) {
-    pushToast(msg, "error");
   }
 
   async function sendMessage(event: React.FormEvent) {
@@ -648,7 +655,10 @@ export default function Home() {
       setGroupPageToken(data.nextPageToken);
       setGroupsLoaded(true);
       setGroupsStatus("idle");
-    } catch { setGroupsStatus("error"); }
+    } catch {
+      setGroupsStatus("error");
+      showError(text.lookupUnavailable);
+    }
   }
 
   async function loadResponses() {
@@ -920,7 +930,6 @@ export default function Home() {
                 </span>
               </div>
               {!voice.available && <p className="small-notice">{text.missingMic}</p>}
-              {voice.voiceError && <p className="small-notice" role="alert">{voice.voiceError.includes(" ") ? voice.voiceError : text.voiceError}</p>}
               {webSearch && <p className="search-help">{text.searchHelp}</p>}
             </form>
           </section>

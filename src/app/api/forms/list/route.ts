@@ -2,7 +2,6 @@ import { z } from "zod";
 import { getGoogleConfig } from "../../../../lib/google-config.ts";
 import { createGoogleClient } from "../../../../lib/google-oauth.ts";
 import { requestIdentity } from "../../../../lib/request-auth.ts";
-import { loadGoogleCredentials, storeGoogleCredentials } from "../../../../lib/session.ts";
 
 export const runtime = "nodejs";
 
@@ -11,6 +10,7 @@ export async function GET(request: Request) {
   if (!identity) return Response.json({ error: "Not allowed" }, { status: 403 });
 
   try {
+    const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
     if (!credentials) return Response.json({ error: "Google account not connected" }, { status: 401 });
 

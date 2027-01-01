@@ -219,10 +219,7 @@ export function PreviewView({
             {!lookupAccess.contacts && <button className="lookup-action" type="button" onClick={() => onConnectGoogle("contacts")}>{text.connectContacts}</button>}
             {lookupAccess.contacts && contactStatus === "loading" && sharingEmailInput.trim() && <span className="lookup-status" role="status">{text.lookupLoading}</span>}
             {lookupAccess.contacts && contactStatus === "error" && (
-              <>
-                <span className="lookup-status" role="status">{text.lookupUnavailable}</span>
-                <button className="lookup-action" type="button" onClick={() => onConnectGoogle("contacts")}>{text.connectContacts}</button>
-              </>
+              <button className="lookup-action" type="button" onClick={() => onConnectGoogle("contacts")}>{text.connectContacts}</button>
             )}
             {lookupAccess.contacts && contactStatus === "idle" && sharingEmailInput.trim() && contactMatches.query === sharingEmailInput.trim() && contactMatches.entries.length === 0 && (
               <span className="lookup-status" role="status">{text.noContacts}</span>
@@ -271,10 +268,7 @@ export function PreviewView({
               <div className="group-results">
                 {groupsStatus === "loading" && <span className="lookup-status" role="status">{text.lookupLoading}</span>}
                 {groupsStatus === "error" && (
-                  <>
-                    <span className="lookup-status" role="status">{text.lookupUnavailable}</span>
-                    <button className="lookup-action" type="button" onClick={() => onConnectGoogle("groups")}>{text.connectGroups}</button>
-                  </>
+                  <button className="lookup-action" type="button" onClick={() => onConnectGoogle("groups")}>{text.connectGroups}</button>
                 )}
                 {groupsLoaded && (
                   <ul className="lookup-results">
