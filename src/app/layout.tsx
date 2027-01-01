@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { Manrope, Noto_Sans_Devanagari } from "next/font/google";
-import { LANGUAGE_COOKIE_NAME, LanguageProvider } from "../components/LanguageProvider";
-import { isSupportedLanguage, type Language } from "../lib/i18n";
+import { LanguageProvider } from "../components/LanguageProvider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -31,16 +29,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const cookieStore = await cookies();
-  const savedLang = cookieStore.get(LANGUAGE_COOKIE_NAME)?.value;
-  const initialLanguage: Language = isSupportedLanguage(savedLang) ? savedLang : "en";
+export default function RootLayout({ children }: { children: ReactNode }) {
   const year = new Date().getFullYear();
   const yearLabel = year > 2026 ? `2026–${year}` : "2026";
   return (
-    <html lang={initialLanguage} className={`${manrope.variable} ${devanagari.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${manrope.variable} ${devanagari.variable}`} suppressHydrationWarning>
       <body>
-        <LanguageProvider initialLanguage={initialLanguage}>
+        <LanguageProvider initialLanguage="en">
           {children}
           <footer className="site-footer">
             <p className="footer-main">

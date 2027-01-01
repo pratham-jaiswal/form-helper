@@ -38,6 +38,10 @@ export function LanguageProvider({
   const [language, setLanguageState] = useState<Language>(initialLanguage);
 
   useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;

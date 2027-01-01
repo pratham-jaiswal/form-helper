@@ -49,6 +49,8 @@ export function Navbar({
     { href: "/contact", label: text.nav.contact },
   ];
   const pathname = usePathname() || "/";
+  const [pendingNav, setPendingNav] = useState<{ href: string; from: string } | null>(null);
+  const activeHref = pendingNav && pendingNav.from === pathname ? pendingNav.href : pathname;
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -142,7 +144,7 @@ export function Navbar({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", updateIndicator);
     };
-  }, [pathname, language]);
+  }, [activeHref, language]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -447,13 +449,17 @@ export function Navbar({
           <nav className="topbar-nav" aria-label="Site navigation" ref={navRef}>
             <span ref={indicatorRef} className="topbar-nav-indicator" aria-hidden="true" />
             {navLinks.map((item) => {
-              const active = pathname === item.href;
+              const active = activeHref === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   className={`topbar-link${active ? " is-active" : ""}`}
                   aria-current={active ? "page" : undefined}
+                  onClick={() => {
+                    if (item.href !== pathname) setPendingNav({ href: item.href, from: pathname });
+                  }}
                 >
                   {item.label}
                 </Link>
