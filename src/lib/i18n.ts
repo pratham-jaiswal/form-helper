@@ -71,6 +71,11 @@ export type TranslationStrings = {
   linkWarning: string;
   missingMic: string;
   voiceError: string;
+  micPermissionDenied: string;
+  noMicrophone: string;
+  deviceInUse: string;
+  suggestedReplies: string;
+  dismiss: string;
   retry: string;
   linkManual: string;
   editPartial: string;
@@ -128,6 +133,10 @@ export type TranslationStrings = {
     terms: string;
     contact: string;
     backToHome: string;
+    siteNav: string;
+    mobileNav: string;
+    menu: string;
+    close: string;
   };
   pages: {
     englishGovernsNote?: string;
@@ -245,6 +254,11 @@ export const translations: Record<Language, TranslationStrings> = {
     linkWarning: "Your Google account settings may limit who can respond. Check sharing before sending the link.",
     missingMic: "Your browser cannot use the microphone here. You can type instead.",
     voiceError: "Could not hear you. Please try again or type your message.",
+    micPermissionDenied: "Microphone permission denied. Please allow microphone access in your browser and device settings.",
+    noMicrophone: "No microphone found on this device.",
+    deviceInUse: "Your account is currently in use on another device. Please use one device at a time.",
+    suggestedReplies: "Suggested replies",
+    dismiss: "Dismiss",
     retry: "Something went wrong. Please try again.",
     linkManual: "Copy this link:",
     editPartial: "Open the form that may have been created",
@@ -302,6 +316,10 @@ export const translations: Record<Language, TranslationStrings> = {
       terms: "Terms",
       contact: "Contact",
       backToHome: "Back to FormHelper",
+      siteNav: "Site navigation",
+      mobileNav: "Mobile navigation",
+      menu: "Menu",
+      close: "Close",
     },
     pages: {
       about: {
@@ -473,6 +491,11 @@ export const translations: Record<Language, TranslationStrings> = {
     linkWarning: "आपकी Google सेटिंग तय कर सकती है कि कौन जवाब दे सकता है। लिंक भेजने से पहले शेयरिंग जांचें।",
     missingMic: "इस ब्राउज़र में माइक उपलब्ध नहीं है। आप लिखकर भी बता सकते हैं।",
     voiceError: "आपकी आवाज़ सुन नहीं पाए। फिर कोशिश करें या लिखें।",
+    micPermissionDenied: "माइक्रोफ़ोन की अनुमति अस्वीकृत है। कृपया ब्राउज़र और डिवाइस सेटिंग में माइक की अनुमति दें।",
+    noMicrophone: "इस डिवाइस पर कोई माइक्रोफ़ोन नहीं मिला।",
+    deviceInUse: "आपका खाता इस समय किसी दूसरे डिवाइस पर उपयोग में है। कृपया एक समय में एक ही डिवाइस का उपयोग करें।",
+    suggestedReplies: "सुझाए गए जवाब",
+    dismiss: "बंद करें",
     retry: "कुछ गड़बड़ हुई। कृपया फिर कोशिश करें।",
     linkManual: "यह लिंक कॉपी करें:",
     editPartial: "जो फॉर्म बन गया हो उसे खोलें",
@@ -530,6 +553,10 @@ export const translations: Record<Language, TranslationStrings> = {
       terms: "शर्तें",
       contact: "संपर्क",
       backToHome: "FormHelper पर वापस जाएं",
+      siteNav: "साइट नेविगेशन",
+      mobileNav: "मोबाइल नेविगेशन",
+      menu: "मेनू",
+      close: "बंद करें",
     },
     pages: {
       englishGovernsNote: "नोट: किसी भी कानूनी अंतर की स्थिति में अंग्रेज़ी संस्करण मान्य होगा।",

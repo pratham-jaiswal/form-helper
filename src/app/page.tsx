@@ -252,7 +252,11 @@ export default function Home() {
         if (response.status === 401) setEmail(null);
         setMessages((previous) => previous.slice(0, -1));
         setMessage(value);
-        const msg = response.status === 401 ? text.reconnect : (typeof data.error === "string" ? data.error : text.retry);
+        const msg = response.status === 401
+          ? text.reconnect
+          : response.status === 409 && data.code === "device_in_use"
+            ? text.deviceInUse
+            : (typeof data.error === "string" ? data.error : text.retry);
         showError(msg);
         return;
       }
@@ -635,7 +639,7 @@ export default function Home() {
               {messages.map((entry, index) => <div className={`message-row ${entry.role}`} key={`${index}-${entry.role}`}>{entry.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span>}<div className="message-bubble">{entry.content}{entry.sources && entry.sources.length > 0 && <div className="message-sources"><strong>{text.sources}</strong>{entry.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} <ExternalLink size={14} /></a>)}</div>}</div></div>)}
               {busy && <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble thinking">{text.thinking}</div></div>}
               {draft && <button className="review-link" type="button" onClick={() => setPreview(true)}><CheckCircle2 size={17} />{text.previewButton}</button>}
-              {email && suggestions.length > 0 && <div className="suggestion-chips" aria-label="Suggested replies">{suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => applySuggestion(suggestion)}>{suggestion}</button>)}</div>}
+              {email && suggestions.length > 0 && <div className="suggestion-chips" aria-label={text.suggestedReplies}>{suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => applySuggestion(suggestion)}>{suggestion}</button>)}</div>}
               <div ref={transcriptEnd} />
             </div>
             <div className="composer-dock">
@@ -757,7 +761,7 @@ export default function Home() {
               <button type="button" className="toast-body" onClick={() => toggleToastExpand(toast.id)} title={toast.message}>
                 <span>{toast.message}</span>
               </button>
-              <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => dismissToast(toast.id)}><X size={14} /></button>
+              <button type="button" className="toast-close" aria-label={text.dismiss} onClick={() => dismissToast(toast.id)}><X size={14} /></button>
             </div>
           ))}
         </div>

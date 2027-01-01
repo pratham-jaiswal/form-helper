@@ -446,7 +446,7 @@ export function Navbar({
             <span>FormHelper</span>
           </Link>
 
-          <nav className="topbar-nav" aria-label="Site navigation" ref={navRef}>
+          <nav className="topbar-nav" aria-label={text.nav.siteNav} ref={navRef}>
             <span ref={indicatorRef} className="topbar-nav-indicator" aria-hidden="true" />
             {navLinks.map((item) => {
               const active = activeHref === item.href;
@@ -520,7 +520,7 @@ export function Navbar({
             <button
               type="button"
               className="icon-button mobile-menu-trigger"
-              aria-label="Menu"
+              aria-label={text.nav.menu}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen(true)}
             >
@@ -538,14 +538,14 @@ export function Navbar({
             if (event.target === event.currentTarget) setMenuOpen(false);
           }}
         >
-          <div className="modal-card menu-modal" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="modal-card menu-modal" role="dialog" aria-modal="true" aria-label={text.nav.menu}>
             <div className="menu-modal-head">
               <span className="menu-modal-title">FormHelper</span>
-              <button type="button" className="icon-button menu-close-btn" aria-label="Close" onClick={() => setMenuOpen(false)}>
+              <button type="button" className="icon-button menu-close-btn" aria-label={text.nav.close} onClick={() => setMenuOpen(false)}>
                 <X size={15} aria-hidden="true" />
               </button>
             </div>
-            <nav className="menu-nav" aria-label="Mobile navigation">
+            <nav className="menu-nav" aria-label={text.nav.mobileNav}>
               {navLinks.map((item) => {
                 const active = pathname === item.href;
                 return (

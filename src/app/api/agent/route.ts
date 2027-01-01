@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof DeviceInUseError) {
-      return Response.json({ error: error.message }, { status: 409 });
+      return Response.json({ error: error.message, code: "device_in_use" }, { status: 409 });
     }
     if (error instanceof OpenRouterError) {
       const status = error.code === "unauthorized" ? 503 : error.code === "rate_limited" ? 429 : 502;

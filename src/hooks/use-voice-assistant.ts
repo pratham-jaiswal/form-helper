@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getLanguageMeta, type Language } from "../lib/i18n";
+import { getLanguageMeta, translations, type Language } from "../lib/i18n";
 import { pickBestVoice, splitSpeechChunks } from "../lib/speech";
 
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
@@ -190,9 +190,9 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       }
     } catch (err) {
       if (err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
-        reportVoiceError("Microphone permission denied. Please allow microphone access in your browser and device settings.");
+        reportVoiceError(translations[language].micPermissionDenied);
       } else if (err instanceof DOMException && err.name === "NotFoundError") {
-        reportVoiceError("No microphone found on this device.");
+        reportVoiceError(translations[language].noMicrophone);
       } else {
         reportVoiceError("unavailable");
       }
@@ -244,7 +244,7 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
         return;
       }
       if (event.error === "not-allowed") {
-        reportVoiceError("Microphone permission denied. Please allow microphone access in your browser and device settings.");
+        reportVoiceError(translations[language].micPermissionDenied);
         return;
       }
       reportVoiceError(event.error);
