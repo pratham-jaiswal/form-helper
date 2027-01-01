@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Ban, Check, CheckCircle2, ExternalLink, Globe2, LockKeyhole, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, CheckCircle2, ExternalLink, Globe2, LockKeyhole, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
 import { z } from "zod";
 import { Navbar } from "../components/Navbar";
 import { PreviewView, type FormResponseEntry, type LookupAccess, type LookupEntry, type SharingMode } from "../components/PreviewView";
@@ -471,7 +471,15 @@ export default function Home() {
         ) : (
           <section className="conversation-view" aria-labelledby="conversation-title">
             <div className="intro"><div><h1 id="conversation-title">{text.title}</h1><p>{text.subtitle}</p></div><span className="privacy-note"><LockKeyhole size={15} />{email ? text.private : text.privateLoggedOut}</span></div>
-            {!email && <div className="auth-banner"><span>{text.signInPrompt}</span><button type="button" className="button primary compact" disabled={connecting} onClick={() => connectGoogle()}>{connecting ? text.connecting : text.connect}</button></div>}
+            {!email && (
+              <div className="auth-banner">
+                <div className="auth-banner-copy">
+                  <span>{text.signInPrompt}</span>
+                  <p className="auth-invite-note">{text.inviteOnlyNote}</p>
+                </div>
+                <button type="button" className="button primary compact" disabled={connecting} onClick={() => connectGoogle()}>{connecting ? text.connecting : text.connect}</button>
+              </div>
+            )}
             {email && (
               <div className="chat-account-bar">
                 <span className="chat-account-email" title={email}>{email}</span>
@@ -509,7 +517,7 @@ export default function Home() {
                       disabled={!email || !voice.available || busy || voice.transcribing}
                       aria-pressed={voice.listening}
                     >
-                      {!email ? <Ban size={15} /> : voice.listening ? <MicOff size={15} /> : <Mic size={15} />}
+                      {voice.listening ? <MicOff size={15} /> : <Mic size={15} />}
                       <span>{voice.listening ? text.stop : text.speak}</span>
                     </button>
                   </span>
@@ -527,18 +535,21 @@ export default function Home() {
                       <span>{text.search}</span>
                     </button>
                   </span>
-                  <button
-                    type="button"
-                    className={`composer-pill ${sound ? "is-active" : ""}`}
-                    role="switch"
-                    aria-checked={sound}
-                    aria-label={sound ? text.soundOn : text.soundOff}
-                    title={sound ? text.soundOn : text.soundOff}
-                    onClick={() => { if (sound) voice.stopSpeaking(); setSound(!sound); }}
-                  >
-                    {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
-                    <span>{text.voiceReplies}</span>
-                  </button>
+                  <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
+                    <button
+                      type="button"
+                      className={`composer-pill ${sound ? "is-active" : ""}`}
+                      role="switch"
+                      aria-checked={sound}
+                      aria-label={sound ? text.soundOn : text.soundOff}
+                      title={!email ? text.loginToUse : sound ? text.soundOn : text.soundOff}
+                      disabled={!email}
+                      onClick={() => { if (sound) voice.stopSpeaking(); setSound(!sound); }}
+                    >
+                      {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                      <span>{text.voiceReplies}</span>
+                    </button>
+                  </span>
                   {email && (voice.listening || busy || voice.transcribing || voice.speaking) && (
                     <span className="voice-status" role="status">
                       {voice.listening ? text.listening : (busy || voice.transcribing) ? text.thinking : text.speaking}
@@ -552,7 +563,7 @@ export default function Home() {
                     aria-label={!email ? text.loginToUse : text.send}
                     disabled={!email || !message.trim() || busy}
                   >
-                    {!email ? <Ban size={16} /> : <ArrowUp size={17} />}
+                    <ArrowUp size={17} />
                   </button>
                 </span>
               </div>

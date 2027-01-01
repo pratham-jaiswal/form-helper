@@ -1332,6 +1332,18 @@ html.contour-wave-fallback body {
   color: var(--muted);
 }
 
+.auth-banner-copy {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 260px;
+}
+
+.auth-invite-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .info-card section + section {
   margin-top: 22px;
 }

@@ -44,6 +44,7 @@ export type TranslationStrings = {
   connecting: string;
   signOut: string;
   signInPrompt: string;
+  inviteOnlyNote: string;
   loginToUse: string;
   darkTheme: string;
   lightTheme: string;
@@ -201,6 +202,7 @@ export const translations: Record<Language, TranslationStrings> = {
     connecting: "Connecting...",
     signOut: "Sign out",
     signInPrompt: "Sign in with Google to chat with the assistant and create forms.",
+    inviteOnlyNote: "FormHelper is currently invite-only. If you are unable to sign in, your Google account may not have access yet.",
     loginToUse: "Log in to use",
     darkTheme: "Switch to dark mode",
     lightTheme: "Switch to light mode",
@@ -413,6 +415,7 @@ export const translations: Record<Language, TranslationStrings> = {
     connecting: "जोड़ रहे हैं...",
     signOut: "साइन आउट",
     signInPrompt: "सहायक से बात करने और फॉर्म बनाने के लिए Google से साइन इन करें।",
+    inviteOnlyNote: "FormHelper अभी केवल आमंत्रण (invite-only) पर उपलब्ध है। यदि आप साइन इन नहीं कर पा रहे हैं, तो संभव है कि आपके Google खाते को अभी उपयोग की अनुमति न मिली हो।",
     loginToUse: "उपयोग करने के लिए लॉग इन करें",
     darkTheme: "डार्क मोड चालू करें",
     lightTheme: "लाइट मोड चालू करें",
