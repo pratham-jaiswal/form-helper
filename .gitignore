@@ -1,0 +1,65 @@
+# dependencies
+/node_modules
+**/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+**/.next/
+/out/
+
+# production
+/build
+/dist
+
+# secrets & credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+client_secret*.json
+
+# local runtime data & databases
+.formhelper/
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+
+# debug & logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# os & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# cache & temp
+.cache
+.eslintcache
+.turbo
+.swc
+tmp/
+tasks/
