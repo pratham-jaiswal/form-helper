@@ -1062,6 +1062,10 @@ h1 {
   .composer-tools { gap: 6px; }
   .composer-pill { padding: 0 8px; min-height: 26px; font-size: 12px; }
   .message-bubble { max-width: 86%; }
+  .auth-banner { padding: 10px 12px; margin-bottom: 10px; gap: 8px; }
+  .auth-privacy-line { font-size: 13px; }
+  .auth-invite-note { font-size: 12px; line-height: 1.4; }
+  .auth-banner .button { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 14px; }
   .input-area { padding: 12px; }
   .voice-action { align-items: stretch; flex-direction: column; gap: 8px; }
   .mic-button { width: 100%; min-width: 0; }

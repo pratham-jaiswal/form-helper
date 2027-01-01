@@ -300,14 +300,21 @@ export default function Home() {
     try {
       await fetch("/api/auth/google/disconnect", { method: "POST" });
     } catch {}
+    try {
+      sessionStorage.removeItem("formhelper-draft");
+    } catch {}
     setEmail(null);
     setLookupAccess({ contacts: false, groups: false });
     setExistingForms([]);
-    setSelectedFormId("");
     setGroups([]);
     setGroupsLoaded(false);
     setGroupsOpen(false);
+    setGroupsStatus("idle");
+    setGroupPageToken(null);
     setContactMatches({ query: "", entries: [] });
+    setContactStatus("idle");
+    setSound(false);
+    reset(false);
   }
 
   async function createForm() {
@@ -473,13 +480,13 @@ export default function Home() {
     rememberDraft({ ...draft, items });
   }
 
-  function reset() {
+  function reset(refreshForms: unknown = true) {
     voice.stopSpeaking();
     setConfirmClearOpen(false);
     setExistingOpen(false);
     setMessages([]); setMessage(""); setDraft(null); setPreview(false); setResult(null);
     setWebSearch(false); setSharingMode("restricted"); setSharingEmails(""); setSharingEmailInput(""); setSharingGroupEmail(""); setDraftHistory([]); setConversationSummary(null); setCompactedCount(0); setSuggestions([]); setResponses([]); setLinkedSheetId(""); setFormMode("create"); setSelectedFormId(""); setCopied(false); setManualCopy(false); setPartialLink(""); operationId.current = null;
-    refreshExistingForms();
+    if (refreshForms !== false) refreshExistingForms();
   }
 
   return (
