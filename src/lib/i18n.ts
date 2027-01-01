@@ -21,8 +21,11 @@ export type TranslationStrings = {
   subtitle: string;
   greeting: string;
   speak: string;
+  speakShort: string;
   stop: string;
+  stopShort: string;
   listening: string;
+  processing: string;
   thinking: string;
   speaking: string;
   ready: string;
@@ -30,11 +33,13 @@ export type TranslationStrings = {
   placeholder: string;
   send: string;
   search: string;
+  searchShort: string;
   on: string;
   off: string;
   soundOn: string;
   soundOff: string;
   voiceReplies: string;
+  voiceRepliesShort: string;
   preview: string;
   previewHint: string;
   required: string;
@@ -92,6 +97,7 @@ export type TranslationStrings = {
   existing: string;
   chooseExisting: string;
   openExisting: string;
+  openExistingShort: string;
   restricted: string;
   specificPeople: string;
   group: string;
@@ -104,6 +110,10 @@ export type TranslationStrings = {
   moveDown: string;
   viewResponses: string;
   linkedSheet: string;
+  newChat: string;
+  clearChatPrompt: string;
+  clearChatConfirm: string;
+  cancel: string;
   createSheetHint: string;
   whoCanRespond: string;
   loadedFormPrompt: string;
@@ -179,8 +189,11 @@ export const translations: Record<Language, TranslationStrings> = {
     subtitle: "Tell me what you need, in your own words.",
     greeting: "Hello! What would you like to make a form for?",
     speak: "Tap to speak",
+    speakShort: "Speak",
     stop: "Stop listening",
+    stopShort: "Stop",
     listening: "Listening...",
+    processing: "Processing...",
     thinking: "Thinking...",
     speaking: "Speaking...",
     ready: "Ready when you are",
@@ -188,11 +201,13 @@ export const translations: Record<Language, TranslationStrings> = {
     placeholder: "Describe the form you want to make...",
     send: "Send message",
     search: "Search the web",
+    searchShort: "Web",
     on: "On",
     off: "Off",
     soundOn: "Turn sound off",
     soundOff: "Turn sound on",
     voiceReplies: "Read aloud",
+    voiceRepliesShort: "Voice",
     preview: "Your form is ready to review",
     previewHint: "Take a moment to check the questions.",
     required: "Required",
@@ -250,7 +265,8 @@ export const translations: Record<Language, TranslationStrings> = {
     existing: "Edit an existing form",
     chooseExisting: "Choose a form",
     openExisting: "Open selected form",
-    restricted: "Restricted",
+    openExistingShort: "Open",
+    restricted: "Only you",
     specificPeople: "Specific people",
     group: "Google Group",
     anyoneLink: "Anyone with link",
@@ -262,6 +278,10 @@ export const translations: Record<Language, TranslationStrings> = {
     moveDown: "Move down",
     viewResponses: "View responses",
     linkedSheet: "Open linked Sheet",
+    newChat: "New chat",
+    clearChatPrompt: "Clear this chat and start fresh?",
+    clearChatConfirm: "Clear chat",
+    cancel: "Cancel",
     createSheetHint: "To link a Sheet, open this form's Responses tab and choose Link to Sheets.",
     whoCanRespond: "Who can respond?",
     loadedFormPrompt: "I loaded the existing form. What would you like to change?",
@@ -392,8 +412,11 @@ export const translations: Record<Language, TranslationStrings> = {
     subtitle: "अपनी बात अपने शब्दों में बताएं।",
     greeting: "नमस्ते! आप किस लिए फॉर्म बनाना चाहते हैं?",
     speak: "बोलने के लिए दबाएं",
+    speakShort: "बोलें",
     stop: "सुनना बंद करें",
+    stopShort: "रोकें",
     listening: "सुन रहा हूँ...",
+    processing: "प्रोसेस हो रहा है...",
     thinking: "सोच रहा हूँ...",
     speaking: "बोल रहा हूँ...",
     ready: "मैं तैयार हूँ",
@@ -401,11 +424,13 @@ export const translations: Record<Language, TranslationStrings> = {
     placeholder: "बताएं कि आप कैसा फॉर्म बनाना चाहते हैं...",
     send: "संदेश भेजें",
     search: "इंटरनेट पर खोजें",
+    searchShort: "वेब",
     on: "चालू",
     off: "बंद",
     soundOn: "आवाज़ बंद करें",
     soundOff: "आवाज़ चालू करें",
     voiceReplies: "आवाज़ में पढ़ें",
+    voiceRepliesShort: "आवाज़",
     preview: "अपना फॉर्म देख लें",
     previewHint: "कृपया सवालों को ध्यान से देखें।",
     required: "ज़रूरी",
@@ -463,7 +488,8 @@ export const translations: Record<Language, TranslationStrings> = {
     existing: "मौजूदा फॉर्म बदलें",
     chooseExisting: "फॉर्म चुनें",
     openExisting: "चुना हुआ फॉर्म खोलें",
-    restricted: "सीमित",
+    openExistingShort: "खोलें",
+    restricted: "केवल आप",
     specificPeople: "चुने हुए लोग",
     group: "Google Group",
     anyoneLink: "लिंक वाला कोई व्यक्ति",
@@ -475,6 +501,10 @@ export const translations: Record<Language, TranslationStrings> = {
     moveDown: "नीचे भेजें",
     viewResponses: "जवाब देखें",
     linkedSheet: "Sheet खोलें",
+    newChat: "नई चैट",
+    clearChatPrompt: "क्या इस चैट को साफ़ करके नई शुरुआत करें?",
+    clearChatConfirm: "चैट साफ़ करें",
+    cancel: "रद्द करें",
     createSheetHint: "Sheet जोड़ने के लिए फॉर्म का Responses टैब खोलें और Link to Sheets चुनें।",
     whoCanRespond: "कौन जवाब दे सकता है?",
     loadedFormPrompt: "मैंने मौजूदा फॉर्म लोड कर दिया है। आप क्या बदलना चाहते हैं?",

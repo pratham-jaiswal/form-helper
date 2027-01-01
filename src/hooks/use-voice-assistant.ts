@@ -11,6 +11,7 @@ type Recognition = {
   interimResults: boolean;
   continuous: boolean;
   onresult: ((event: RecognitionEvent) => void) | null;
+  onspeechend: (() => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -37,6 +38,8 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
   const recognition = useRef<Recognition | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const silenceTimerRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -65,6 +68,12 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
     return () => {
       synth?.removeEventListener?.("voiceschanged", loadVoices);
       recognition.current?.abort();
+      if (silenceTimerRef.current !== null) {
+        window.clearInterval(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      void audioCtxRef.current?.close();
+      audioCtxRef.current = null;
       if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       synth?.cancel();
@@ -108,6 +117,12 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
       mediaRecorder.onstop = async () => {
+        if (silenceTimerRef.current !== null) {
+          window.clearInterval(silenceTimerRef.current);
+          silenceTimerRef.current = null;
+        }
+        void audioCtxRef.current?.close();
+        audioCtxRef.current = null;
         setListening(false);
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -118,7 +133,7 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
         setTranscribing(true);
         try {
           const formData = new FormData();
-          formData.append("audio", blob, "speech.webm");
+          formData.append("audio", blob, blob.type.includes("ogg") ? "speech.ogg" : "speech.webm");
           formData.append("language", language);
           const response = await fetch("/api/stt", { method: "POST", body: formData });
           const data = (await response.json()) as { text?: unknown; error?: unknown };
@@ -137,13 +152,59 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       };
       mediaRecorder.start();
       setListening(true);
-    } catch {
-      reportVoiceError("unavailable");
+
+      // Auto-stop on silence after speech (consistent with SpeechRecognition)
+      const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        try {
+          const audioCtx = new AudioCtx();
+          audioCtxRef.current = audioCtx;
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.fftSize);
+          const startedAt = performance.now();
+          let lastSpeechAt = startedAt;
+          let heardSpeech = false;
+          silenceTimerRef.current = window.setInterval(() => {
+            if (mediaRecorder.state !== "recording") return;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const sample = (data[i] - 128) / 128;
+              sum += sample * sample;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const now = performance.now();
+            if (rms > 0.015) {
+              heardSpeech = true;
+              lastSpeechAt = now;
+            } else if ((heardSpeech && now - lastSpeechAt >= 1500) || (!heardSpeech && now - startedAt >= 6000)) {
+              mediaRecorder.stop();
+            }
+          }, 100);
+        } catch {
+          // Fallback to manual stop if AudioContext fails
+        }
+      }
+    } catch (err) {
+      if (err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+        reportVoiceError("Microphone permission denied. Please allow microphone access in your browser and device settings.");
+      } else if (err instanceof DOMException && err.name === "NotFoundError") {
+        reportVoiceError("No microphone found on this device.");
+      } else {
+        reportVoiceError("unavailable");
+      }
       setListening(false);
     }
   }
 
   function toggleListening() {
+    if (listening && recorder.current) {
+      recorder.current.stop();
+      return;
+    }
     const Constructor = recognitionConstructor();
     if (!Constructor) {
       if (hasMediaRecorder()) void toggleMediaRecorder();
@@ -166,16 +227,38 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       }
       if (text.trim()) onTranscript(text.trim());
     };
-    instance.onerror = (event) => {
-      if (event.error !== "aborted") reportVoiceError(event.error);
+    instance.onspeechend = () => {
       setListening(false);
+      setTranscribing(true);
     };
-    instance.onend = () => { setListening(false); recognition.current = null; };
+    instance.onerror = (event) => {
+      setListening(false);
+      setTranscribing(false);
+      recognition.current = null;
+      if (event.error === "aborted") return;
+      if (
+        (event.error === "service-not-allowed" || event.error === "language-not-supported" || event.error === "network" || event.error === "audio-capture") &&
+        hasMediaRecorder()
+      ) {
+        void toggleMediaRecorder();
+        return;
+      }
+      if (event.error === "not-allowed") {
+        reportVoiceError("Microphone permission denied. Please allow microphone access in your browser and device settings.");
+        return;
+      }
+      reportVoiceError(event.error);
+    };
+    instance.onend = () => { setListening(false); setTranscribing(false); recognition.current = null; };
     try {
       instance.start();
       setListening(true);
     } catch {
-      reportVoiceError("unavailable");
+      if (hasMediaRecorder()) {
+        void toggleMediaRecorder();
+      } else {
+        reportVoiceError("unavailable");
+      }
     }
   }
 

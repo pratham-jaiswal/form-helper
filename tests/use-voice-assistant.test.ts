@@ -59,7 +59,9 @@ describe("useVoiceAssistant", () => {
     act(() => {
       mockInstance.onerror?.({ error: "not-allowed" });
     });
-    expect(onError).toHaveBeenCalledWith("not-allowed");
+    expect(onError).toHaveBeenCalledWith(
+      "Microphone permission denied. Please allow microphone access in your browser and device settings.",
+    );
     expect(result.current.listening).toBe(false);
   });
 
