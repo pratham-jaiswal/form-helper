@@ -1,6 +1,6 @@
 # FormHelper
 
-[![License: MIT](https://img.shields.io/github/license/pratham-jaiswal/form-helper?v=1)](./LICENSE)
+[![License: AGPL v3](https://img.shields.io/github/license/pratham-jaiswal/form-helper?v=2)](./LICENSE)
 [![CodeFactor](https://www.codefactor.io/repository/github/pratham-jaiswal/form-helper/badge)](https://www.codefactor.io/repository/github/pratham-jaiswal/form-helper/badge)
 <!-- [![codecov](https://codecov.io/gh/pratham-jaiswal/form-helper/graph/badge.svg)](https://codecov.io/gh/pratham-jaiswal/form-helper) -->
 
@@ -91,7 +91,7 @@ Create `.env` from [`.env.example`](./.env.example).
 
 ## License
 
-This project is licensed under the [MIT License](./LICENSE).
+This project is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE).
 
 ## Support
 
