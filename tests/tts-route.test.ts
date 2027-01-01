@@ -37,7 +37,7 @@ describe("TTS route", () => {
     expect((await POST(request)).status).toBe(400);
   });
 
-  it("returns 401 when unauthenticated and audio/mpeg when authenticated", async () => {
+  it("returns 401 when unauthenticated and audio/wav when authenticated", async () => {
     mockLoadGoogleCredentials.mockResolvedValueOnce(null);
     const unauth = await POST(
       new Request("http://localhost:3000/api/tts", {
@@ -51,11 +51,13 @@ describe("TTS route", () => {
     mockLoadGoogleCredentials.mockResolvedValueOnce({ sub: "user-1", email: "a@example.com", access_token: "tok" });
     mockWithinRateLimit.mockResolvedValueOnce(true);
 
+    const sse = `data: ${JSON.stringify({
+      choices: [{ delta: { audio: { data: Buffer.from("pcmdata").toString("base64") } } }],
+    })}\n\ndata: [DONE]\n\n`;
+
     const prevFetch = globalThis.fetch;
     globalThis.fetch = vi.fn(async () =>
-      Response.json({
-        choices: [{ message: { audio: { data: Buffer.from("mp3bytes").toString("base64") } } }],
-      }),
+      new Response(sse, { headers: { "Content-Type": "text/event-stream" } }),
     ) as unknown as typeof fetch;
 
     try {
@@ -67,8 +69,10 @@ describe("TTS route", () => {
         }),
       );
       expect(ok.status).toBe(200);
-      expect(ok.headers.get("content-type")).toBe("audio/mpeg");
-      expect(Buffer.from(await ok.arrayBuffer()).toString()).toBe("mp3bytes");
+      expect(ok.headers.get("content-type")).toBe("audio/wav");
+      const buf = Buffer.from(await ok.arrayBuffer());
+      expect(buf.subarray(0, 4).toString()).toBe("RIFF");
+      expect(buf.subarray(44).toString()).toBe("pcmdata");
     } finally {
       globalThis.fetch = prevFetch;
     }

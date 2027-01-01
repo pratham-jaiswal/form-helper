@@ -9,7 +9,7 @@ import { translations } from "@/lib/i18n";
 afterEach(cleanup);
 
 describe("SuccessView", () => {
-  it("renders links and triggers copy and reset callbacks", () => {
+  it("renders links, manual copy input, and triggers copy and reset callbacks", () => {
     const onCopyLink = vi.fn();
     const onReset = vi.fn();
     render(
@@ -21,7 +21,7 @@ describe("SuccessView", () => {
         }}
         formMode="create"
         copied={false}
-        manualCopy={false}
+        manualCopy={true}
         text={translations.en}
         viewHeading={createRef<HTMLHeadingElement>()}
         onCopyLink={onCopyLink}
@@ -31,6 +31,7 @@ describe("SuccessView", () => {
 
     expect(screen.getByText(translations.en.done)).toBeTruthy();
     expect(screen.getByText(translations.en.linkWarning)).toBeTruthy();
+    expect(screen.getByDisplayValue("https://docs.google.com/forms/d/e/123/viewform")).toBeTruthy();
     fireEvent.click(screen.getByText(translations.en.copy));
     expect(onCopyLink).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByText(translations.en.newForm));
@@ -39,49 +40,106 @@ describe("SuccessView", () => {
 });
 
 describe("PreviewView", () => {
-  it("renders draft questions and delegates sharing mode selection", () => {
+  const baseProps = {
+    draft: {
+      title: "Event RSVP",
+      description: "Join us",
+      collectEmail: false,
+      items: [
+        { title: "Full Name", type: "SHORT_TEXT" as const, required: true },
+        { title: "Meal", type: "RADIO" as const, required: false, options: ["Veg", "Non-Veg"] },
+      ],
+    },
+    draftHistoryCount: 1,
+    formMode: "edit" as const,
+    selectedFormId: "form_1234567890",
+    sharingMode: "specific" as const,
+    sharingEmails: "alice@example.com",
+    sharingEmailInput: "bob",
+    sharingGroupEmail: "",
+    lookupAccess: { contacts: true, groups: true },
+    contactMatches: { query: "bob", entries: [{ name: "Bob", email: "bob@example.com" }] },
+    contactStatus: "idle" as const,
+    groups: [{ name: "Core Team", email: "core@example.com" }],
+    groupsOpen: false,
+    groupsLoaded: true,
+    groupsStatus: "idle" as const,
+    groupPageToken: null,
+    linkedSheetId: "sheet-1",
+    responses: [{ responseId: "resp-1", respondentEmail: "a@example.com", answers: { "Full Name": ["Alice"] } }],
+    email: "user@example.com",
+    busy: false,
+    connecting: false,
+    partialLink: "",
+    text: translations.en,
+    viewHeading: createRef<HTMLHeadingElement>(),
+  };
+
+  it("renders questions, specific email pills, contact suggestions, and edit responses", () => {
     const onSelectSharingMode = vi.fn();
+    const onAddSharingEmails = vi.fn();
+    const onMoveQuestion = vi.fn();
+    const onDuplicateQuestion = vi.fn();
+    const onUndo = vi.fn();
+    const onLoadResponses = vi.fn();
+    const onCreateForm = vi.fn();
+
     render(
       <PreviewView
-        draft={{
-          title: "Event RSVP",
-          description: "Join us",
-          collectEmail: false,
-          items: [{ title: "Full Name", type: "SHORT_TEXT", required: true }],
-        }}
-        draftHistoryCount={0}
-        formMode="create"
-        selectedFormId=""
-        sharingMode="restricted"
-        sharingEmails=""
-        sharingEmailInput=""
-        sharingGroupEmail=""
-        lookupAccess={{ contacts: false, groups: false }}
-        contactMatches={{ query: "", entries: [] }}
-        contactStatus="idle"
-        groups={[]}
-        groupsOpen={false}
-        groupsLoaded={false}
-        groupsStatus="idle"
-        groupPageToken={null}
-        linkedSheetId=""
-        responses={[]}
-        email="user@example.com"
-        busy={false}
-        connecting={false}
-        partialLink=""
-        text={translations.en}
-        viewHeading={createRef<HTMLHeadingElement>()}
+        {...baseProps}
+        onBack={() => {}}
+        onUndo={onUndo}
+        onMoveQuestion={onMoveQuestion}
+        onDuplicateQuestion={onDuplicateQuestion}
+        onRememberDraft={() => {}}
+        onSelectSharingMode={onSelectSharingMode}
+        onSetSharingEmails={() => {}}
+        onSetSharingEmailInput={() => {}}
+        onAddSharingEmails={onAddSharingEmails}
+        onSetSharingGroupEmail={() => {}}
+        onConnectGoogle={() => {}}
+        onToggleGroupsOpen={() => {}}
+        onLoadGroups={() => {}}
+        onLoadResponses={onLoadResponses}
+        onCreateForm={onCreateForm}
+      />,
+    );
+
+    expect(screen.getByText("Event RSVP")).toBeTruthy();
+    expect(screen.getByText("alice@example.com")).toBeTruthy();
+    expect(screen.getByText("bob@example.com")).toBeTruthy();
+    expect(screen.getByText("a@example.com")).toBeTruthy();
+
+    fireEvent.click(screen.getByText(translations.en.undo));
+    expect(onUndo).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByText(translations.en.anyoneLink));
+    expect(onSelectSharingMode).toHaveBeenCalledWith("anyone");
+
+    fireEvent.click(screen.getByRole("button", { name: translations.en.viewResponses }));
+    expect(onLoadResponses).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByText(translations.en.save));
+    expect(onCreateForm).toHaveBeenCalledOnce();
+  });
+
+  it("renders group lookup results in group sharing mode", () => {
+    const onSetSharingGroupEmail = vi.fn();
+    render(
+      <PreviewView
+        {...baseProps}
+        sharingMode="group"
+        groupsOpen={true}
         onBack={() => {}}
         onUndo={() => {}}
         onMoveQuestion={() => {}}
         onDuplicateQuestion={() => {}}
         onRememberDraft={() => {}}
-        onSelectSharingMode={onSelectSharingMode}
+        onSelectSharingMode={() => {}}
         onSetSharingEmails={() => {}}
         onSetSharingEmailInput={() => {}}
         onAddSharingEmails={() => {}}
-        onSetSharingGroupEmail={() => {}}
+        onSetSharingGroupEmail={onSetSharingGroupEmail}
         onConnectGoogle={() => {}}
         onToggleGroupsOpen={() => {}}
         onLoadGroups={() => {}}
@@ -90,9 +148,7 @@ describe("PreviewView", () => {
       />,
     );
 
-    expect(screen.getByText("Event RSVP")).toBeTruthy();
-    expect(screen.getByText("Full Name")).toBeTruthy();
-    fireEvent.click(screen.getByText(translations.en.anyoneLink));
-    expect(onSelectSharingMode).toHaveBeenCalledWith("anyone");
+    fireEvent.click(screen.getByText("Core Team"));
+    expect(onSetSharingGroupEmail).toHaveBeenCalledWith("core@example.com");
   });
 });
