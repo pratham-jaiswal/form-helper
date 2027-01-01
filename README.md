@@ -28,4 +28,4 @@ Set the environment variables above in Vercel (with `SITE_URL=https://<your-app>
 
 ## Verification
 
-Run `node --test tests/*.test.mjs`, `npx tsc --noEmit`, `npm run lint`, and `npm run build`.
+Run `npm test`, `npx tsc --noEmit`, `npm run lint`, and `npm run build`.
