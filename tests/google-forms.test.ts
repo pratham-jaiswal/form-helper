@@ -25,9 +25,9 @@ describe("google-forms", () => {
   });
 
   it("records the form ID before updating, publishing and checking it", async () => {
-    const calls: Array<{ url: string; method: string }> = [];
+    const calls: Array<{ url: string; method: string; body?: unknown }> = [];
     const fetcher: typeof fetch = async (url, init) => {
-      calls.push({ url: String(url), method: init?.method ?? "GET" });
+      calls.push({ url: String(url), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (calls.length === 1) return Response.json({ formId: "form-id-12345" });
       if (calls.length < 4) return Response.json({});
       return Response.json({
@@ -46,6 +46,7 @@ describe("google-forms", () => {
       },
       fetcher,
     );
+    expect(calls[0].body).toEqual({ info: { title: "Registration", documentTitle: "Registration" } });
     expect(recorded).toBe("form-id-12345");
     expect(calls).toHaveLength(5);
     expect(result.formId).toBe(recorded);

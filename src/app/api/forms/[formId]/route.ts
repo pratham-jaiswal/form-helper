@@ -38,7 +38,7 @@ async function authorizedClient() {
   return { client, accessToken: access.token, config };
 }
 
-async function googleRequest(accessToken: string, url: string, method: "GET" | "POST" | "DELETE", body?: unknown): Promise<unknown> {
+async function googleRequest(accessToken: string, url: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<unknown> {
   const response = await fetch(url, {
     method,
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
@@ -144,17 +144,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ formI
     );
 
     const requests: unknown[] = [
-      { updateFormInfo: { info: { title: input.form.title, documentTitle: input.form.title, description: input.form.description ?? "" }, updateMask: "title,documentTitle,description" } },
+      { updateFormInfo: { info: { title: input.form.title, description: input.form.description ?? "" }, updateMask: "title,description" } },
       { updateSettings: { settings: { emailCollectionType: input.form.collectEmail ? "VERIFIED" : "DO_NOT_COLLECT" }, updateMask: "emailCollectionType" } },
     ];
-    for (const item of existing.items ?? []) {
-      if (item.itemId) requests.push({ deleteItem: { itemId: item.itemId } });
+    for (let index = 0; index < (existing.items?.length ?? 0); index++) {
+      requests.push({ deleteItem: { location: { index: 0 } } });
     }
     for (const [index, item] of buildFormUpdates(input.form).flatMap((update) => ("createItem" in update ? [update] : [])).entries()) {
       requests.push({ createItem: { item: item.createItem.item, location: { index } } });
     }
 
     await googleRequest(accessToken, `https://forms.googleapis.com/v1/forms/${encodeURIComponent(formId)}:batchUpdate`, "POST", { requests });
+    await googleRequest(accessToken, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(formId)}`, "PATCH", { name: input.form.title });
 
     const permissionsPayload = await googleRequest(
       accessToken,

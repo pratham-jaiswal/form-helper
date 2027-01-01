@@ -40,7 +40,7 @@ export async function createGoogleForm(
   }
 
   const created = z.object({ formId: z.string().regex(/^[A-Za-z0-9_-]{10,256}$/) }).parse(
-    await googleRequest("https://forms.googleapis.com/v1/forms?unpublished=true", "POST", { info: { title: form.title } }),
+    await googleRequest("https://forms.googleapis.com/v1/forms?unpublished=true", "POST", { info: { title: form.title, documentTitle: form.title } }),
   );
   recordFormId(created.formId);
   const formUrl = `https://forms.googleapis.com/v1/forms/${encodeURIComponent(created.formId)}`;

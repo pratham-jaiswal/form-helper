@@ -8,7 +8,8 @@ export const agentRequestSchema = z.strictObject({
   history: z.array(z.strictObject({
     role: z.enum(["user", "assistant"]),
     content: z.string().trim().min(1).max(4000),
-  })).max(6).default([]),
+  })).max(24).default([]),
+  summary: z.string().trim().max(2000).nullable().optional(),
   draft: formSpecSchema.nullable().optional(),
   webSearch: z.boolean().default(false),
 });

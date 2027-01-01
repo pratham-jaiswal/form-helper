@@ -7,7 +7,7 @@ describe("agentRequestSchema & isSameOrigin", () => {
   });
 
   it("rejects unexpected fields and oversized histories", () => {
-    const history = Array.from({ length: 7 }, () => ({ role: "user", content: "Hi" }));
+    const history = Array.from({ length: 25 }, () => ({ role: "user", content: "Hi" }));
     expect(agentRequestSchema.safeParse({ message: "Hello", language: "en", history }).success).toBe(false);
     expect(agentRequestSchema.safeParse({ message: "Hello", language: "en", apiKey: "not allowed" }).success).toBe(false);
   });

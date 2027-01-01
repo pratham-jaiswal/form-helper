@@ -48,10 +48,12 @@ describe("openrouter callAgent", () => {
       return Response.json({ choices: [{ message: { content: JSON.stringify(validOutput) } }] });
     };
     const history = Array.from({ length: 8 }, (_, index) => ({ role: "user" as const, content: `Turn ${index}` }));
-    await callAgent({ apiKey: "test", message: "Finish", language: "en", history }, fetcher);
+    const result = await callAgent({ apiKey: "test", message: "Finish", language: "en", history }, fetcher);
     const context = JSON.parse(requestBody!.messages[1].content);
     expect(context.recent_conversation).toHaveLength(6);
     expect(context.recent_conversation[0].content).toBe("Turn 2");
+    expect(typeof context.conversation_summary).toBe("string");
+    expect(result.summary).toBe(context.conversation_summary);
   });
 
   it("uses a strict schema with every object property required", async () => {
