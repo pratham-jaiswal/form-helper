@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const parsed = ttsRequestSchema.safeParse(body);
   if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400 });
 
-  const { loadGoogleCredentials } = await import("../../../lib/session.ts");
+  const { DeviceInUseError, loadGoogleCredentials, withActiveDeviceLock } = await import("../../../lib/session.ts");
   const { withinRateLimit } = await import("../../../lib/rate-limit.ts");
   const credentials = await loadGoogleCredentials();
   if (!credentials) return Response.json({ error: "Please connect your Google account." }, { status: 401 });
@@ -100,7 +100,8 @@ export async function POST(request: Request) {
   const models = resolveTtsModels();
 
   try {
-    for (const model of models) {
+    return await withActiveDeviceLock(credentials.sub, async () => {
+      for (const model of models) {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -139,7 +140,11 @@ export async function POST(request: Request) {
       }
     }
     return Response.json({ error: "Speech synthesis unavailable." }, { status: 502 });
-  } catch {
+    });
+  } catch (error) {
+    if (error instanceof DeviceInUseError) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json({ error: "Speech synthesis unavailable." }, { status: 502 });
   }
 }

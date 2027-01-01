@@ -10,9 +10,10 @@ export async function GET(request: Request) {
   if (!identity) return Response.json({ error: "Not allowed" }, { status: 403 });
 
   try {
-    const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../lib/session.ts");
+    const { DeviceInUseError, loadGoogleCredentials, storeGoogleCredentials, withActiveDeviceLock } = await import("../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
     if (!credentials) return Response.json({ error: "Google account not connected" }, { status: 401 });
+    return await withActiveDeviceLock(credentials.sub, async () => {
 
     const config = getGoogleConfig({
       clientId: process.env.GCP_CLIENT_ID,
@@ -56,7 +57,11 @@ export async function GET(request: Request) {
     }).parse(await response.json());
 
     return Response.json({ forms: payload.files }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "DeviceInUseError") {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json({ error: "Could not load forms" }, { status: 503 });
   }
 }

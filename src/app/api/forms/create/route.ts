@@ -34,9 +34,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Please check your form and try again." }, { status: 400 });
   }
   try {
-    const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../lib/session.ts");
+    const { DeviceInUseError, loadGoogleCredentials, storeGoogleCredentials, withActiveDeviceLock } = await import("../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
     if (!credentials) return Response.json({ error: "Please connect your Google account." }, { status: 401 });
+    return await withActiveDeviceLock(credentials.sub, async () => {
     const config = getGoogleConfig({ clientId: process.env.GCP_CLIENT_ID, clientSecret: process.env.GCP_CLIENT_SECRET, origin: process.env.SITE_URL, production: process.env.NODE_ENV === "production" });
     const client = createGoogleClient(config);
     client.setCredentials({ access_token: credentials.access_token, refresh_token: credentials.refresh_token, expiry_date: credentials.expiry_date });
@@ -72,7 +73,11 @@ export async function POST(request: Request) {
       await finishFormOperation(input.operationId, owner, "uncertain", null);
       return Response.json({ error: "This form may already exist. Check Google Drive before trying again.", editUrl: operation?.form_id ? `https://docs.google.com/forms/d/${encodeURIComponent(operation.form_id)}/edit` : null }, { status: 502 });
     }
-  } catch {
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "DeviceInUseError") {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json({ error: "Could not connect to Google. Please reconnect and try again." }, { status: 503 });
   }
 }

@@ -12,9 +12,10 @@ export async function GET(request: Request, context: { params: Promise<{ formId:
   if (!/^[A-Za-z0-9_-]{10,256}$/.test(formId)) return Response.json({ error: "Invalid form" }, { status: 400 });
 
   try {
-    const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../../lib/session.ts");
+    const { loadGoogleCredentials, storeGoogleCredentials, withActiveDeviceLock } = await import("../../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
     if (!credentials) return Response.json({ error: "Google account not connected" }, { status: 401 });
+    return await withActiveDeviceLock(credentials.sub, async () => {
 
     const config = getGoogleConfig({ clientId: process.env.GCP_CLIENT_ID, clientSecret: process.env.GCP_CLIENT_SECRET, origin: process.env.SITE_URL, production: process.env.NODE_ENV === "production" });
     const client = createGoogleClient(config);
@@ -61,7 +62,11 @@ export async function GET(request: Request, context: { params: Promise<{ formId:
     });
 
     return Response.json({ count: responses.length, responses }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "DeviceInUseError") {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json({ error: "Could not load responses" }, { status: 503 });
   }
 }

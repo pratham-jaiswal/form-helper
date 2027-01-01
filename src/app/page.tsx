@@ -248,7 +248,7 @@ export default function Home() {
         }),
       });
       const data = await response.json();
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401 || response.status === 403 || response.status === 409) {
         if (response.status === 401) setEmail(null);
         setMessages((previous) => previous.slice(0, -1));
         setMessage(value);

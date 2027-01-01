@@ -35,7 +35,7 @@ async function authorizedClient() {
   const access = await client.getAccessToken();
   if (!access.token) throw new Error("Google authorization expired");
   await storeGoogleCredentials({ ...credentials, access_token: access.token, expiry_date: client.credentials.expiry_date });
-  return { client, accessToken: access.token, config };
+  return { client, accessToken: access.token, config, sub: credentials.sub };
 }
 
 async function googleRequest(accessToken: string, url: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<unknown> {
@@ -97,7 +97,9 @@ export async function GET(request: Request, context: { params: Promise<{ formId:
   if (!/^[A-Za-z0-9_-]{10,256}$/.test(formId)) return Response.json({ error: "Invalid form" }, { status: 400 });
 
   try {
-    const { accessToken } = await authorizedClient();
+    const { withActiveDeviceLock } = await import("../../../../lib/session.ts");
+    const { accessToken, sub } = await authorizedClient();
+    return await withActiveDeviceLock(sub, async () => {
     const payload = await googleRequest(accessToken, `https://forms.googleapis.com/v1/forms/${encodeURIComponent(formId)}?fields=info,settings,items,responderUri,linkedSheetId`, "GET") as GoogleFormPayload;
     const form = parseForm(payload);
 
@@ -119,7 +121,11 @@ export async function GET(request: Request, context: { params: Promise<{ formId:
       linkedSheetId: typeof payload.linkedSheetId === "string" ? payload.linkedSheetId : "",
       sharing: anyone ? { mode: "anyone" as const } : groupEmail ? { mode: "group" as const, emailAddress: groupEmail } : specificEmails.length ? { mode: "specific" as const, emails: specificEmails } : { mode: "restricted" as const },
     });
-  } catch {
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "DeviceInUseError") {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json({ error: "Could not load this form" }, { status: 503 });
   }
 }
@@ -138,7 +144,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ formI
   }
 
   try {
-    const { accessToken } = await authorizedClient();
+    const { withActiveDeviceLock } = await import("../../../../lib/session.ts");
+    const { accessToken, sub } = await authorizedClient();
+    return await withActiveDeviceLock(sub, async () => {
     const existing = z.object({ items: z.array(z.object({ itemId: z.string().optional() })).optional() }).parse(
       await googleRequest(accessToken, `https://forms.googleapis.com/v1/forms/${encodeURIComponent(formId)}?fields=items/itemId`, "GET"),
     );
@@ -186,7 +194,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ formI
       responderUrl: `https://docs.google.com/forms/d/e/${encodeURIComponent(formId)}/viewform`,
       sharing: input.sharing,
     });
-  } catch {
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "DeviceInUseError") {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json({ error: "Could not update this form" }, { status: 503 });
   }
 }
