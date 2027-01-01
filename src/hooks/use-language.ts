@@ -1,52 +1,54 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  LANGUAGE_EVENT,
+  LANGUAGE_STORAGE_KEY,
+  persistLanguage,
+  useLanguageContext,
+} from "../components/LanguageProvider";
 import { isSupportedLanguage, type Language } from "../lib/i18n";
 
-const STORAGE_KEY = "formhelper-language";
-const LANGUAGE_EVENT = "formhelper-language-change";
-
 export function useLanguage(initial: Language = "en"): [Language, (next: Language) => void] {
-  const [language, setLanguageState] = useState<Language>(initial);
+  const context = useLanguageContext();
+  const [fallbackLanguage, setFallbackLanguage] = useState<Language>(initial);
 
   useEffect(() => {
-    const syncFromStorage = () => {
+    if (context) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (isSupportedLanguage(saved)) setLanguageState(saved);
+        const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+        if (isSupportedLanguage(saved)) setFallbackLanguage(saved);
       } catch {
         // Ignore storage errors in restricted environments
       }
-    };
-    syncFromStorage();
+    });
 
     const onCustomChange = (event: Event) => {
       const next = (event as CustomEvent<unknown>).detail;
-      if (isSupportedLanguage(next)) setLanguageState(next);
+      if (isSupportedLanguage(next)) setFallbackLanguage(next);
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY && isSupportedLanguage(event.newValue)) {
-        setLanguageState(event.newValue);
+      if (event.key === LANGUAGE_STORAGE_KEY && isSupportedLanguage(event.newValue)) {
+        setFallbackLanguage(event.newValue);
       }
     };
 
     window.addEventListener(LANGUAGE_EVENT, onCustomChange);
     window.addEventListener("storage", onStorage);
     return () => {
+      active = false;
       window.removeEventListener(LANGUAGE_EVENT, onCustomChange);
       window.removeEventListener("storage", onStorage);
     };
+  }, [context]);
+
+  const setFallback = useCallback((next: Language) => {
+    setFallbackLanguage(next);
+    persistLanguage(next);
   }, []);
 
-  const setLanguage = useCallback((next: Language) => {
-    setLanguageState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
-    window.dispatchEvent(new CustomEvent(LANGUAGE_EVENT, { detail: next }));
-  }, []);
-
-  return [language, setLanguage];
+  return context ? [context.language, context.setLanguage] : [fallbackLanguage, setFallback];
 }
