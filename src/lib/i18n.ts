@@ -47,8 +47,6 @@ export type TranslationStrings = {
   loginToUse: string;
   darkTheme: string;
   lightTheme: string;
-  publicLabel: string;
-  publicHint: string;
   collectEmail: string;
   collectEmailHint: string;
   create: string;
@@ -93,14 +91,12 @@ export type TranslationStrings = {
   existing: string;
   chooseExisting: string;
   openExisting: string;
-  newFormMode: string;
   restricted: string;
   specificPeople: string;
   group: string;
   anyoneLink: string;
   emails: string;
   groupEmail: string;
-  loadingForms: string;
   undo: string;
   duplicate: string;
   moveUp: string;
@@ -149,8 +145,6 @@ export const translations: Record<Language, TranslationStrings> = {
     loginToUse: "Log in to use",
     darkTheme: "Switch to dark mode",
     lightTheme: "Switch to light mode",
-    publicLabel: "Anyone with the link can respond",
-    publicHint: "Only turn this on if you want to share the form with anyone.",
     collectEmail: "Collect email addresses",
     collectEmailHint: "Google will ask each person to confirm the email address used to sign in. Use this only when you need to know who answered.",
     create: "Yes, create form",
@@ -195,14 +189,12 @@ export const translations: Record<Language, TranslationStrings> = {
     existing: "Edit an existing form",
     chooseExisting: "Choose a form",
     openExisting: "Open selected form",
-    newFormMode: "Create a new form",
     restricted: "Restricted",
     specificPeople: "Specific people",
     group: "Google Group",
     anyoneLink: "Anyone with link",
     emails: "Email addresses separated by commas",
     groupEmail: "Google Group email address",
-    loadingForms: "Loading forms...",
     undo: "Undo",
     duplicate: "Duplicate",
     moveUp: "Move up",
@@ -249,8 +241,6 @@ export const translations: Record<Language, TranslationStrings> = {
     loginToUse: "उपयोग करने के लिए लॉग इन करें",
     darkTheme: "डार्क मोड चालू करें",
     lightTheme: "लाइट मोड चालू करें",
-    publicLabel: "लिंक वाला कोई भी व्यक्ति जवाब दे सकता है",
-    publicHint: "इसे तभी चालू करें जब आप सबके साथ फॉर्म साझा करना चाहते हों।",
     collectEmail: "ईमेल पते लें",
     collectEmailHint: "Google हर व्यक्ति से साइन-इन किया हुआ ईमेल पक्का करने को कहेगा। इसे तभी चालू करें जब आपको जवाब देने वाले का ईमेल चाहिए।",
     create: "हाँ, फॉर्म बनाएं",
@@ -295,14 +285,12 @@ export const translations: Record<Language, TranslationStrings> = {
     existing: "मौजूदा फॉर्म बदलें",
     chooseExisting: "फॉर्म चुनें",
     openExisting: "चुना हुआ फॉर्म खोलें",
-    newFormMode: "नया फॉर्म बनाएं",
     restricted: "सीमित",
     specificPeople: "चुने हुए लोग",
     group: "Google Group",
     anyoneLink: "लिंक वाला कोई व्यक्ति",
     emails: "कई ईमेल को कॉमा से अलग लिखें",
     groupEmail: "Google Group का ईमेल पता",
-    loadingForms: "फॉर्म लोड हो रहे हैं...",
     undo: "वापस करें",
     duplicate: "नकल बनाएं",
     moveUp: "ऊपर भेजें",
