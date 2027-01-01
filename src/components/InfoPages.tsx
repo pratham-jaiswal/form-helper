@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, CircleDot, Code2, Mail } from "lucide-react";
+import { ArrowLeft, CircleDot, Code2, Heart, Mail } from "lucide-react";
 import { useLanguage } from "../hooks/use-language";
 import { translations } from "../lib/i18n";
 import { Navbar } from "./Navbar";
@@ -97,7 +97,7 @@ export function PrivacyView() {
         </p>
       </section>
 
-      {copy.sections.map((section) => (
+      {copy.sections.slice(0, -1).map((section) => (
         <section key={section.heading}>
           <h2>{section.heading}</h2>
           {section.paragraphs?.map((paragraph) => (
@@ -112,6 +112,24 @@ export function PrivacyView() {
               ))}
             </ul>
           )}
+        </section>
+      ))}
+
+      <section>
+        <h2>{copy.childrenHeading}</h2>
+        <p>
+          {copy.childrenPrefix}
+          <Link href="/contact">{copy.childrenContactLink}</Link>
+          {copy.childrenSuffix}
+        </p>
+      </section>
+
+      {copy.sections.slice(-1).map((section) => (
+        <section key={section.heading}>
+          <h2>{section.heading}</h2>
+          {section.paragraphs?.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
         </section>
       ))}
 
@@ -193,6 +211,21 @@ export function ContactView() {
                 rel="noopener noreferrer"
               >
                 {copy.issuesLink}
+              </a>
+            </p>
+          </div>
+        </div>
+        <div className="contact-row">
+          <Heart size={18} aria-hidden="true" />
+          <div>
+            <strong>{copy.patreonLabel}</strong>
+            <p>
+              <a
+                href="https://www.patreon.com/c/MaxxDevs"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {copy.patreonLink}
               </a>
             </p>
           </div>

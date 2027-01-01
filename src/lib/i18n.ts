@@ -156,6 +156,10 @@ export type TranslationStrings = {
       contactPromptPrefix: string;
       contactLink: string;
       contactPromptSuffix: string;
+      childrenHeading: string;
+      childrenPrefix: string;
+      childrenContactLink: string;
+      childrenSuffix: string;
       lastUpdatedLabel: string;
       lastUpdatedDate: string;
     };
@@ -174,6 +178,8 @@ export type TranslationStrings = {
       sourceCodeLink: string;
       issuesLabel: string;
       issuesLink: string;
+      patreonLabel: string;
+      patreonLink: string;
       maintainerHeading: string;
       maintainerBodyPrefix: string;
       privacyLink: string;
@@ -324,9 +330,13 @@ export const translations: Record<Language, TranslationStrings> = {
       privacy: {
         title: "Privacy Policy",
         lead: "FormHelper is built to help you create and manage Google Forms without unnecessary data collection, ads, or tracking.",
-        contactPromptPrefix: "FormHelper is operated by Pratham Jaiswal (MaxxDevs) (India). For privacy questions or data requests, please see the ",
+        contactPromptPrefix: "FormHelper is operated by Pratham Jaiswal (India). For privacy questions or data requests, please see the ",
         contactLink: "Contact",
         contactPromptSuffix: " page.",
+        childrenHeading: "7. Children",
+        childrenPrefix: "FormHelper is not designed for children under 13. If you believe a child has provided personal information, please ",
+        childrenContactLink: "contact us",
+        childrenSuffix: " so we can review and address the request.",
         lastUpdatedLabel: "Last updated:",
         lastUpdatedDate: "January 1, 2027",
         sections: [
@@ -334,13 +344,16 @@ export const translations: Record<Language, TranslationStrings> = {
             heading: "2. Information we process",
             items: [
               { label: "Google account & session data:", body: "When you connect your Google account, we receive your Google email address, account ID, and OAuth tokens for the permissions you approve (Google Forms, Contacts, and Groups lookup when used)." },
-              { label: "Chat & voice prompts:", body: "Messages and optional audio clips you send are processed to generate form drafts, transcribe speech, or read replies aloud." },
-              { label: "Technical & rate-limit data:", body: "Short-lived request counters (tied to your signed-in account ID or IP address) and standard hosting logs are used to prevent abuse and keep the service available." },
+              { label: "Chat & voice prompts:", body: "FormHelper does not store your chat history or voice recordings on its own servers — messages live only in your browser for the active session and are forwarded (along with optional audio clips) to OpenRouter to generate replies or transcribe speech. When you turn on Search the web, form-related search queries are also sent via OpenRouter." },
+              { label: "Technical, session & rate-limit data:", body: "Active session lists (up to 2 signed-in devices per Google account), a short-lived active-device lock (~35 seconds), per-user/IP rate-limit counters (60-second expiry), and standard hosting logs are used to prevent abuse and enforce single-active-device usage." },
             ],
           },
           {
             heading: "3. Why we use it (lawful basis)",
-            paragraphs: ["We process your Google session and prompts solely to provide the form-building features you request (performance of a service / consent when connecting Google), and short-lived rate-limit counters under our legitimate interest in protecting the service from abuse. We never sell your data or use it for targeted advertising or behavioral profiling."],
+            paragraphs: [
+              "We process your Google session and prompts solely to provide the form-building features you request (performance of a service / consent when connecting Google), and short-lived rate-limit and device-lock records under our legitimate interest in protecting the service from abuse. We never sell your data or use it for targeted advertising or behavioral profiling.",
+              "FormHelper’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements, and Google Workspace data is never used to train generalized AI or machine learning models.",
+            ],
           },
           {
             heading: "4. Cookies & browser storage",
@@ -355,17 +368,13 @@ export const translations: Record<Language, TranslationStrings> = {
             items: [
               { label: "Google:", body: "Creates, updates, and lists your forms and looks up contacts/groups you choose to share with." },
               { label: "OpenRouter:", body: "Processes AI chat messages and optional speech-to-text / text-to-speech requests." },
-              { label: "Upstash Redis:", body: "Stores encrypted session credentials (7-day expiry) and rate-limit counters (60-second expiry)." },
+              { label: "Upstash Redis:", body: "Stores encrypted session credentials and per-account device lists (up to 2 devices, 7-day expiry), short-lived active-device locks (~35 seconds), and rate-limit counters (60-second expiry)." },
               { label: "Vercel:", body: "Hosts the web application and processes standard HTTP request logs." },
             ],
           },
           {
             heading: "6. Retention & your rights",
-            paragraphs: ["Your forms live in your own Google account — FormHelper does not keep a permanent copy of your form data. Encrypted session records expire automatically after 7 days, or immediately when you click Disconnect. You may also revoke access anytime from your Google Account permissions. Depending on where you live, you may have rights to request access, correction, deletion, restriction, or objection regarding personal data, and to lodge a complaint with a data protection authority."],
-          },
-          {
-            heading: "7. Children",
-            paragraphs: ["FormHelper is not designed for children under 13. If you believe a child has provided personal information, please contact us so we can review and address the request."],
+            paragraphs: ["FormHelper does not store your chat history, voice recordings, or form data — your forms live only in your own Google account. Encrypted session records expire automatically after 7 days, or immediately when you click Sign out. You may also revoke access anytime from your Google Account permissions. Depending on where you live, you may have rights to request access, correction, deletion, restriction, or objection regarding personal data, and to lodge a complaint with a data protection authority."],
           },
           {
             heading: "8. Changes to this policy",
@@ -379,14 +388,14 @@ export const translations: Record<Language, TranslationStrings> = {
         lastUpdatedLabel: "Last updated:",
         lastUpdatedDate: "January 1, 2027",
         sections: [
-          { heading: "1. What FormHelper provides", body: "FormHelper is an AI-assisted web tool for drafting, editing, and managing Google Forms in your connected Google account. The service is provided on an “as-is” and “as-available” basis without guarantees of uptime, reliability, or uninterrupted availability." },
+          { heading: "1. What FormHelper provides", body: "FormHelper is an AI-assisted web tool strictly scoped to drafting, editing, and managing Google Forms in your connected Google account. Access is currently invite-only during testing, and the service is provided on an “as-is” and “as-available” basis without guarantees of uptime, reliability, or uninterrupted availability." },
           { heading: "2. Your Google Forms & AI output", body: "You retain full ownership and responsibility for any forms, questions, sharing settings, and responses in your Google account. AI-generated suggestions can occasionally be inaccurate — always review your form preview and sharing permissions before sending a form to respondents." },
           { heading: "3. Eligibility & acceptable use", body: "You must be at least 13 years old (or the minimum age required in your jurisdiction) to use FormHelper. You agree not to use the service for spam, phishing, malware, harassment, illegal content, automated scraping, or attempting to bypass rate limits or security controls." },
-          { heading: "4. Rate limiting & enforcement", body: "We apply rate limits and technical safeguards to protect service stability and prevent abuse. We reserve the right to restrict, suspend, or block access for misuse or violation of these terms without prior notice." },
+          { heading: "4. Rate limiting, device limits & enforcement", body: "We apply rate limits, a limit of 2 signed-in devices per Google account (a third sign-in invalidates the oldest device session), a one-active-device-at-a-time restriction, and technical safeguards to protect service stability and prevent abuse. We reserve the right to restrict, suspend, or block access for misuse or violation of these terms without prior notice." },
           { heading: "5. Privacy & third-party services", body: "Your use of FormHelper is governed by our Privacy Policy. FormHelper relies on third-party providers (including Google, OpenRouter, Upstash Redis, and Vercel) to operate; their respective terms and policies also apply where relevant." },
           { heading: "6. Disclaimer of warranties", body: "To the fullest extent permitted by law, FormHelper is provided without warranties of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, non-infringement, or error-free operation. You use the service at your own risk." },
-          { heading: "7. Limitation of liability", body: "To the maximum extent permitted by law, Pratham Jaiswal (MaxxDevs) and service contributors are not liable for any indirect, incidental, special, consequential, or punitive damages, or loss of data, profits, or business opportunities arising from your use of FormHelper or third-party services. Nothing in these terms excludes liability that cannot lawfully be excluded." },
-          { heading: "8. Indemnification", body: "You agree to indemnify and hold harmless Pratham Jaiswal (MaxxDevs) from any claims, damages, losses, or expenses arising from your misuse of FormHelper, your violation of these terms or applicable law, or the content of forms you create and share." },
+          { heading: "7. Limitation of liability", body: "To the maximum extent permitted by law, Pratham Jaiswal and service contributors are not liable for any indirect, incidental, special, consequential, or punitive damages, or loss of data, profits, or business opportunities arising from your use of FormHelper or third-party services. Nothing in these terms excludes liability that cannot lawfully be excluded." },
+          { heading: "8. Indemnification", body: "You agree to indemnify and hold harmless Pratham Jaiswal from any claims, damages, losses, or expenses arising from your misuse of FormHelper, your violation of these terms or applicable law, or the content of forms you create and share." },
           { heading: "9. Governing law & jurisdiction", body: "These terms are governed by the laws of India, without regard to conflict-of-law principles. Any disputes arising from these terms or the service shall be subject to the exclusive jurisdiction of the courts in India." },
           { heading: "10. Changes & severability", body: "We may update these terms from time to time by posting a revised version on this page; continued use after changes constitutes acceptance. If any provision of these terms is held invalid or unenforceable, the remaining provisions remain in full force and effect." },
         ],
@@ -399,6 +408,8 @@ export const translations: Record<Language, TranslationStrings> = {
         sourceCodeLink: "github.com/pratham-jaiswal/form-helper",
         issuesLabel: "Bug Reports & Issues",
         issuesLink: "Open an issue on GitHub",
+        patreonLabel: "Patreon",
+        patreonLink: "Support FormHelper on Patreon",
         maintainerHeading: "Maintainer",
         maintainerBodyPrefix: "FormHelper is built and maintained by Pratham Jaiswal (MaxxDevs) in India. For privacy details, see our ",
         privacyLink: "Privacy Policy",
@@ -548,9 +559,13 @@ export const translations: Record<Language, TranslationStrings> = {
       privacy: {
         title: "गोपनीयता नीति",
         lead: "FormHelper बिना किसी अनावश्यक डेटा संग्रह, विज्ञापन या ट्रैकिंग के Google Forms बनाने और संभालने के लिए बनाया गया है।",
-        contactPromptPrefix: "FormHelper को Pratham Jaiswal (MaxxDevs) (भारत) द्वारा संचालित किया जाता है। गोपनीयता से जुड़े सवालों या डेटा अनुरोधों के लिए कृपया ",
+        contactPromptPrefix: "FormHelper को Pratham Jaiswal (भारत) द्वारा संचालित किया जाता है। गोपनीयता से जुड़े सवालों या डेटा अनुरोधों के लिए कृपया ",
         contactLink: "संपर्क",
         contactPromptSuffix: " पेज देखें।",
+        childrenHeading: "7. बच्चे",
+        childrenPrefix: "FormHelper 13 वर्ष से कम आयु के बच्चों के लिए नहीं बनाया गया है। यदि आपको लगता है कि किसी बच्चे ने व्यक्तिगत जानकारी साझा की है, तो कृपया ",
+        childrenContactLink: "हमसे संपर्क करें",
+        childrenSuffix: " ताकि हम अनुरोध की समीक्षा कर सकें।",
         lastUpdatedLabel: "अंतिम अपडेट:",
         lastUpdatedDate: "1 जनवरी 2027",
         sections: [
@@ -558,13 +573,16 @@ export const translations: Record<Language, TranslationStrings> = {
             heading: "2. हम कौन-सी जानकारी उपयोग करते हैं",
             items: [
               { label: "Google खाता और सेशन डेटा:", body: "जब आप अपना Google खाता जोड़ते हैं, तो हमें आपका Google ईमेल पता, खाता ID, और आपके द्वारा दी गई अनुमतियों के OAuth टोकन मिलते हैं (Google Forms, Contacts और Groups खोजने के लिए)।" },
-              { label: "चैट और आवाज़ के संदेश:", body: "फॉर्म का ड्राफ्ट बनाने, आवाज़ को टेक्स्ट में बदलने या जवाब पढ़कर सुनाने के लिए आपके भेजे गए संदेश और ऑडियो क्लिप प्रोसेस किए जाते हैं।" },
-              { label: "तकनीकी और सुरक्षा डेटा:", body: "दुरुपयोग रोकने और सेवा चालू रखने के लिए कुछ सेकंड के अनुरोध काउंटर (आपके खाता ID या IP पते से जुड़े) और सामान्य होस्टिंग लॉग उपयोग किए जाते हैं।" },
+              { label: "चैट और आवाज़ के संदेश:", body: "FormHelper आपकी चैट हिस्ट्री या आवाज़ की रिकॉर्डिंग अपने सर्वर पर सेव नहीं करता — संदेश केवल सक्रिय सेशन के लिए आपके ब्राउज़र में रहते हैं और जवाब बनाने या आवाज़ को टेक्स्ट में बदलने के लिए OpenRouter को भेजे जाते हैं। 'इंटरनेट पर खोजें' चालू करने पर फॉर्म से जुड़े खोज प्रश्न भी OpenRouter के माध्यम से भेजे जाते हैं।" },
+              { label: "तकनीकी, सेशन और सुरक्षा डेटा:", body: "दुरुपयोग रोकने, प्रति खाते अधिकतम 2 साइन-इन डिवाइस और एक समय में एक सक्रिय डिवाइस की सीमा लागू करने के लिए सक्रिय सेशन सूची, अल्पकालिक डिवाइस लॉक (~35 सेकंड), अनुरोध काउंटर (60 सेकंड) और सामान्य होस्टिंग लॉग उपयोग किए जाते हैं।" },
             ],
           },
           {
             heading: "3. हम इसका उपयोग क्यों करते हैं",
-            paragraphs: ["हम आपके Google सेशन और संदेशों का उपयोग केवल आपके द्वारा मांगे गए फॉर्म बनाने के लिए करते हैं, और सुरक्षा के लिए छोटे अवधि के रेट-लिमिट काउंटर चलाते हैं। हम आपका डेटा कभी नहीं बेचते और न ही लक्षित विज्ञापनों या प्रोफाइलिंग के लिए उपयोग करते हैं।"],
+            paragraphs: [
+              "हम आपके Google सेशन और संदेशों का उपयोग केवल आपके द्वारा मांगे गए फॉर्म बनाने के लिए करते हैं, और सुरक्षा के लिए छोटे अवधि के रेट-लिमिट व डिवाइस-लॉक रिकॉर्ड रखते हैं। हम आपका डेटा कभी नहीं बेचते और न ही लक्षित विज्ञापनों या प्रोफाइलिंग के लिए उपयोग करते हैं।",
+              "Google APIs से प्राप्त जानकारी का FormHelper द्वारा उपयोग Google API Services User Data Policy (Limited Use आवश्यकताओं सहित) का पालन करता है, और Google Workspace डेटा का उपयोग कभी भी सामान्य AI मॉडल प्रशिक्षित करने के लिए नहीं किया जाता।",
+            ],
           },
           {
             heading: "4. कुकीज़ और ब्राउज़र स्टोरेज",
@@ -579,17 +597,13 @@ export const translations: Record<Language, TranslationStrings> = {
             items: [
               { label: "Google:", body: "आपके फॉर्म बनाता, अपडेट करता और सूचीबद्ध करता है, तथा आपके चुने हुए संपर्क/समूह खोजता है।" },
               { label: "OpenRouter:", body: "AI चैट संदेश और वैकल्पिक आवाज़ (STT/TTS) अनुरोध प्रोसेस करता है।" },
-              { label: "Upstash Redis:", body: "एन्क्रिप्टेड सेशन (7 दिन) और रेट-लिमिट काउंटर (60 सेकंड) रखता है।" },
+              { label: "Upstash Redis:", body: "एन्क्रिप्टेड सेशन और डिवाइस सूची (प्रति खाता अधिकतम 2 डिवाइस, 7 दिन), अल्पकालिक सक्रिय-डिवाइस लॉक (~35 सेकंड) और रेट-लिमिट काउंटर (60 सेकंड) रखता है।" },
               { label: "Vercel:", body: "वेब ऐप को होस्ट करता है और सामान्य HTTP अनुरोध लॉग संभालता है।" },
             ],
           },
           {
             heading: "6. डेटा संग्रहण अवधि और आपके अधिकार",
-            paragraphs: ["आपके फॉर्म आपके अपने Google खाते में रहते हैं — FormHelper आपके फॉर्म डेटा की स्थायी कॉपी नहीं रखता। एन्क्रिप्टेड सेशन 7 दिनों में अपने आप समाप्त हो जाता है, या 'साइन आउट' दबाते ही हट जाता है। आप अपनी Google Account अनुमतियों से भी कभी भी एक्सेस हटा सकते हैं। आपके क्षेत्र के कानून के अनुसार, आपको अपने व्यक्तिगत डेटा तक पहुंच, सुधार, हटाने, सीमित करने या डेटा सुरक्षा प्राधिकरण में शिकायत करने का अधिकार हो सकता है।"],
-          },
-          {
-            heading: "7. बच्चे",
-            paragraphs: ["FormHelper 13 वर्ष से कम आयु के बच्चों के लिए नहीं बनाया गया है। यदि आपको लगता है कि किसी बच्चे ने व्यक्तिगत जानकारी साझा की है, तो कृपया हमसे संपर्क करें।"],
+            paragraphs: ["FormHelper आपकी चैट हिस्ट्री, आवाज़ की रिकॉर्डिंग या फॉर्म डेटा को स्थायी रूप से सेव नहीं करता — आपके फॉर्म केवल आपके अपने Google खाते में रहते हैं। एन्क्रिप्टेड सेशन 7 दिनों में अपने आप समाप्त हो जाता है, या 'साइन आउट' दबाते ही हट जाता है। आप अपनी Google Account अनुमतियों से भी कभी भी एक्सेस हटा सकते हैं। आपके क्षेत्र के कानून के अनुसार, आपको अपने व्यक्तिगत डेटा तक पहुंच, सुधार, हटाने, सीमित करने या डेटा सुरक्षा प्राधिकरण में शिकायत करने का अधिकार हो सकता है।"],
           },
           {
             heading: "8. इस नीति में बदलाव",
@@ -603,14 +617,14 @@ export const translations: Record<Language, TranslationStrings> = {
         lastUpdatedLabel: "अंतिम अपडेट:",
         lastUpdatedDate: "1 जनवरी 2027",
         sections: [
-          { heading: "1. FormHelper क्या प्रदान करता है", body: "FormHelper आपके जुड़े हुए Google खाते में Google Forms बनाने, बदलने और संभालने का एक AI-सहायक वेब टूल है। यह सेवा बिना किसी निरंतर उपलब्धता की गारंटी के 'जैसा है' और 'जैसा उपलब्ध है' आधार पर दी जाती है।" },
+          { heading: "1. FormHelper क्या प्रदान करता है", body: "FormHelper केवल आपके जुड़े हुए Google खाते में Google Forms बनाने, बदलने और संभालने के लिए बनाया गया एक AI-सहायक वेब टूल है। परीक्षण के दौरान एक्सेस केवल आमंत्रित उपयोगकर्ताओं तक सीमित है, और यह सेवा बिना किसी निरंतर उपलब्धता की गारंटी के 'जैसा है' और 'जैसा उपलब्ध है' आधार पर दी जाती है।" },
           { heading: "2. आपके Google Forms और AI सुझाव", body: "आपके Google खाते के सभी फॉर्म, सवाल, शेयरिंग सेटिंग और जवाबों का पूरा स्वामित्व और जिम्मेदारी आपकी है। AI के सुझाव कभी-कभी गलत हो सकते हैं — फॉर्म भेजने से पहले हमेशा प्रीव्यू और शेयरिंग सेटिंग जांच लें।" },
           { heading: "3. पात्रता और सही उपयोग", body: "FormHelper का उपयोग करने के लिए आपकी आयु कम से कम 13 वर्ष (या आपके क्षेत्र की न्यूनतम आयु) होनी चाहिए। आप स्पैम, फ़िशिंग, मैलवेयर, उत्पीड़न, अवैध सामग्री, ऑटोमेटेड स्क्रैपिंग या सुरक्षा सीमाओं को तोड़ने के लिए इसका उपयोग नहीं करेंगे।" },
-          { heading: "4. रेट लिमिट और प्रवर्तन", body: "सेवा की स्थिरता और सुरक्षा के लिए हम रेट लिमिट और तकनीकी उपाय लागू करते हैं। दुरुपयोग या इन शर्तों के उल्लंघन पर हम बिना पूर्व सूचना के एक्सेस सीमित या बंद कर सकते हैं।" },
+          { heading: "4. रेट लिमिट, डिवाइस सीमा और प्रवर्तन", body: "सेवा की स्थिरता और सुरक्षा के लिए हम रेट लिमिट, प्रति Google खाता अधिकतम 2 साइन-इन डिवाइस (तीसरे लॉगिन पर सबसे पुराना डिवाइस सेशन अमान्य हो जाता है), एक समय में एक सक्रिय डिवाइस की सीमा और तकनीकी उपाय लागू करते हैं। दुरुपयोग या इन शर्तों के उल्लंघन पर हम बिना पूर्व सूचना के एक्सेस सीमित या बंद कर सकते हैं।" },
           { heading: "5. गोपनीयता और तृतीय-पक्ष सेवाएं", body: "FormHelper का उपयोग हमारी गोपनीयता नीति के अधीन है। यह सेवा Google, OpenRouter, Upstash Redis और Vercel जैसे तृतीय-पक्ष प्रदाताओं का उपयोग करती है, जिनकी अपनी शर्तें भी लागू हो सकती हैं।" },
           { heading: "6. वारंटी का अस्वीकरण", body: "कानून द्वारा अनुमत अधिकतम सीमा तक, FormHelper बिना किसी व्यक्त या निहित वारंटी (जैसे व्यापारिक योग्यता, विशेष उद्देश्य के लिए उपयुक्तता या त्रुटि-रहित संचालन) के प्रदान किया जाता है। आप अपने जोखिम पर इस सेवा का उपयोग करते हैं।" },
-          { heading: "7. दायित्व की सीमा", body: "कानून द्वारा अनुमत अधिकतम सीमा तक, Pratham Jaiswal (MaxxDevs) FormHelper या तृतीय-पक्ष सेवाओं के उपयोग से होने वाले किसी भी अप्रत्यक्ष, आकस्मिक या परिणामी नुकसान, या डेटा/लाभ की हानि के लिए उत्तरदायी नहीं हैं।" },
-          { heading: "8. क्षतिपूर्ति (Indemnification)", body: "आप FormHelper के दुरुपयोग, इन शर्तों या कानून के उल्लंघन, या आपके द्वारा बनाए व साझा किए गए फॉर्म की सामग्री से उत्पन्न किसी भी दावे या नुकसान से Pratham Jaiswal (MaxxDevs) को सुरक्षित रखने के लिए सहमत होते हैं।" },
+          { heading: "7. दायित्व की सीमा", body: "कानून द्वारा अनुमत अधिकतम सीमा तक, Pratham Jaiswal FormHelper या तृतीय-पक्ष सेवाओं के उपयोग से होने वाले किसी भी अप्रत्यक्ष, आकस्मिक या परिणामी नुकसान, या डेटा/लाभ की हानि के लिए उत्तरदायी नहीं हैं।" },
+          { heading: "8. क्षतिपूर्ति (Indemnification)", body: "आप FormHelper के दुरुपयोग, इन शर्तों या कानून के उल्लंघन, या आपके द्वारा बनाए व साझा किए गए फॉर्म की सामग्री से उत्पन्न किसी भी दावे या नुकसान से Pratham Jaiswal को सुरक्षित रखने के लिए सहमत होते हैं।" },
           { heading: "9. लागू कानून और न्याय क्षेत्र", body: "ये शर्तें भारत के कानूनों द्वारा शासित हैं। इन शर्तों या सेवा से जुड़ा कोई भी विवाद भारत की अदालतों के अनन्य क्षेत्राधिकार के अधीन होगा।" },
           { heading: "10. बदलाव और पृथक्करणीयता", body: "हम इस पेज पर नया संस्करण पोस्ट करके इन शर्तों को अपडेट कर सकते हैं; बदलाव के बाद उपयोग जारी रखना आपकी सहमति माना जाएगा। यदि कोई प्रावधान अमान्य पाया जाता है, तो शेष प्रावधान पूरी तरह प्रभावी रहेंगे।" },
         ],
@@ -623,6 +637,8 @@ export const translations: Record<Language, TranslationStrings> = {
         sourceCodeLink: "github.com/pratham-jaiswal/form-helper",
         issuesLabel: "बग रिपोर्ट और समस्याएं",
         issuesLink: "GitHub पर समस्या (Issue) दर्ज करें",
+        patreonLabel: "Patreon",
+        patreonLink: "Patreon पर FormHelper का समर्थन करें",
         maintainerHeading: "संचालक",
         maintainerBodyPrefix: "FormHelper को भारत में Pratham Jaiswal (MaxxDevs) द्वारा बनाया और संभाला जाता है। गोपनीयता जानकारी के लिए हमारी ",
         privacyLink: "गोपनीयता नीति",

@@ -10,7 +10,8 @@ FormHelper is a voice-first, accessible AI assistant for creating, editing, and 
 
 - **Google OAuth & Direct Drive Storage:** Sign in with Google to create, update, and list forms directly in your Google Drive, with optional Google Contacts and Google Groups lookup for sharing.
 - **Voice & Chat AI Assistant (OpenRouter):**
-  - Build or edit forms by typing or speaking (browser `SpeechRecognition` with OpenRouter audio STT fallbacks for non-Chromium browsers like Firefox).
+  - Strictly scoped to creating, editing, structuring, and sharing Google Forms through natural conversation.
+  - Build or edit forms by typing or speaking (browser `SpeechRecognition` with `MediaRecorder` silence auto-stop + OpenRouter audio STT fallback for non-Chromium browsers like Firefox).
   - Optional **Read aloud** voice replies (`SpeechSynthesis` with OpenRouter TTS fallback) and optional web search context.
   - Ordered comma-separated model fallback chains for chat, STT, and TTS.
 - **Preview & Response Management:** Review, reorder, duplicate, or edit questions before publishing, choose sharing permissions (`Restricted`, `Specific people`, `Google Group`, or `Anyone with the link`), and view form responses or linked Google Sheets.
@@ -56,7 +57,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the Next.js dev server on `127.0.0.1` |
+| `npm run dev` | Start the Next.js dev server on `0.0.0.0` |
 | `npm run build` | Build the production Next.js bundle |
 | `npm start` | Start the production server on `127.0.0.1` |
 | `npm run lint` | Run ESLint across the repository |
@@ -83,7 +84,7 @@ Create `.env` from [`.env.example`](./.env.example).
 
 ## Architecture & Security
 
-- **Encrypted Sessions:** Google OAuth credentials are sealed with `iron-session` (`httpOnly`, `SameSite=Lax`, `Secure` in production) and stored in Redis when `REDIS_URL` is configured (7-day TTL).
+- **Encrypted Sessions & Device Limits:** Google OAuth credentials are sealed with `iron-session` (`httpOnly`, `SameSite=Lax`, `Secure` in production) and stored in Redis when `REDIS_URL` is configured (7-day TTL). Each Google account is limited to **2 signed-in devices** (a 3rd login invalidates the oldest device's session) and **1 active device at a time** (concurrent requests from another device return `409`).
 - **Environment-Isolated Redis Keys:** Keys are automatically namespaced as `formhelper:local:*` in local/test environments and `formhelper:*` in production so a single free Upstash instance can be shared safely.
 - **Rate Limiting & Validation:** API routes enforce per-user per-minute rate limits (`withinRateLimit`) and strict `zod` request/form-spec validation.
 - **Invite-Only Access:** Keep the Google OAuth consent screen in **Testing** mode with approved **Test users** to restrict who can sign in and use your API quotas.
