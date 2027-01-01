@@ -116,8 +116,8 @@ describe("PreviewView", () => {
     fireEvent.click(screen.getByText(translations.en.anyoneLink));
     expect(onSelectSharingMode).toHaveBeenCalledWith("anyone");
 
-    fireEvent.click(screen.getByRole("button", { name: translations.en.viewResponses }));
-    expect(onLoadResponses).toHaveBeenCalledOnce();
+    const responsesLink = screen.getByRole("link", { name: translations.en.viewResponses }) as HTMLAnchorElement;
+    expect(responsesLink.href).toBe("https://docs.google.com/forms/d/form_1234567890/edit#responses");
 
     fireEvent.click(screen.getByText(translations.en.save));
     expect(onCreateForm).toHaveBeenCalledOnce();
@@ -150,5 +150,32 @@ describe("PreviewView", () => {
 
     fireEvent.click(screen.getByText("Core Team"));
     expect(onSetSharingGroupEmail).toHaveBeenCalledWith("core@example.com");
+  });
+
+  it("hides Google Group sharing for personal @gmail.com accounts and shows Only you", () => {
+    render(
+      <PreviewView
+        {...baseProps}
+        email="personal@gmail.com"
+        onBack={() => {}}
+        onUndo={() => {}}
+        onMoveQuestion={() => {}}
+        onDuplicateQuestion={() => {}}
+        onRememberDraft={() => {}}
+        onSelectSharingMode={() => {}}
+        onSetSharingEmails={() => {}}
+        onSetSharingEmailInput={() => {}}
+        onAddSharingEmails={() => {}}
+        onSetSharingGroupEmail={() => {}}
+        onConnectGoogle={() => {}}
+        onToggleGroupsOpen={() => {}}
+        onLoadGroups={() => {}}
+        onLoadResponses={() => {}}
+        onCreateForm={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Only you")).toBeTruthy();
+    expect(screen.queryByText(translations.en.group)).toBeNull();
   });
 });

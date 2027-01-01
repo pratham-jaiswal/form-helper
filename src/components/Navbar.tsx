@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Languages, Moon, Sun } from "lucide-react";
+import { Check, ChevronDown, Languages, LockKeyhole, LogOut, Menu, Moon, SquarePen, Sun, X } from "lucide-react";
 import { useLanguage } from "../hooks/use-language";
 import {
   CONTOUR_WAVE_CONFIG,
@@ -13,9 +13,20 @@ import {
 } from "../lib/contour-wave";
 import { getLanguageMeta, supportedLanguages, translations, type Language } from "../lib/i18n";
 
+export type NavbarAccountMenu = {
+  email: string | null;
+  privacyNote: string;
+  canNewChat: boolean;
+  onNewChat: () => void;
+  onSignOut: () => void;
+  newChatLabel: string;
+  signOutLabel: string;
+};
+
 type NavbarProps = {
   language?: Language;
   onLanguageChange?: (language: Language) => void;
+  menuAccount?: NavbarAccountMenu;
 };
 
 type IndicatorRect = { left: number; top: number; width: number; height: number };
@@ -24,6 +35,7 @@ let lastIndicatorRect: IndicatorRect | null = null;
 export function Navbar({
   language: controlledLanguage,
   onLanguageChange,
+  menuAccount,
 }: NavbarProps = {}) {
   const [storedLanguage, setStoredLanguage] = useLanguage("en");
   const language = controlledLanguage ?? storedLanguage;
@@ -38,6 +50,7 @@ export function Navbar({
   ];
   const pathname = usePathname() || "/";
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [themeToggling, setThemeToggling] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
@@ -130,6 +143,15 @@ export function Navbar({
       window.removeEventListener("resize", updateIndicator);
     };
   }, [pathname, language]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -449,9 +471,9 @@ export function Navbar({
                 aria-expanded={langMenuOpen}
                 onClick={() => setLangMenuOpen((open) => !open)}
               >
-                <Languages size={16} aria-hidden="true" />
-                <span>{getLanguageMeta(language).label}</span>
-                <ChevronDown size={14} aria-hidden="true" />
+                <Languages size={15} aria-hidden="true" />
+                <span className="pill-label-full">{getLanguageMeta(language).label}</span>
+                <ChevronDown className="pill-label-full" size={14} aria-hidden="true" />
               </button>
               {langMenuOpen && (
                 <ul className="language-popover" role="listbox" aria-label={text.language}>
@@ -485,12 +507,99 @@ export function Navbar({
               onClick={toggleTheme}
             >
               <span className="theme-toggle-icon" aria-hidden="true">
-                {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
               </span>
+            </button>
+
+            <button
+              type="button"
+              className="icon-button mobile-menu-trigger"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
+
+      {menuOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setMenuOpen(false);
+          }}
+        >
+          <div className="modal-card menu-modal" role="dialog" aria-modal="true" aria-label="Menu">
+            <div className="menu-modal-head">
+              <span className="menu-modal-title">FormHelper</span>
+              <button type="button" className="icon-button menu-close-btn" aria-label="Close" onClick={() => setMenuOpen(false)}>
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+            <nav className="menu-nav" aria-label="Mobile navigation">
+              {navLinks.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`menu-nav-link${active ? " is-active" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            {menuAccount && (
+              <>
+                <hr className="menu-divider" />
+                <div className="menu-account">
+                  {menuAccount.email && <p className="menu-account-email">{menuAccount.email}</p>}
+                  <p className="menu-account-note">
+                    <LockKeyhole size={13} aria-hidden="true" />
+                    <span>{menuAccount.privacyNote}</span>
+                  </p>
+                </div>
+                {menuAccount.email && (
+                  <>
+                    <hr className="menu-divider" />
+                    <div className="menu-actions">
+                      <button
+                        type="button"
+                        className="button secondary compact"
+                        disabled={!menuAccount.canNewChat}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          menuAccount.onNewChat();
+                        }}
+                      >
+                        <SquarePen size={13} aria-hidden="true" />
+                        <span>{menuAccount.newChatLabel}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary compact"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          menuAccount.onSignOut();
+                        }}
+                      >
+                        <LogOut size={13} aria-hidden="true" />
+                        <span>{menuAccount.signOutLabel}</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       <div
         ref={contourOverlayRef}

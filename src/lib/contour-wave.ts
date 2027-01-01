@@ -19,7 +19,7 @@ export interface ContourWaveConfig {
 }
 
 export const CONTOUR_WAVE_CONFIG: ContourWaveConfig = {
-  durationMs: 2500,
+  durationMs: 1000,
   levelCount: 44,
   minorStrokeWidth: 0.85,
   majorStrokeWidth: 1.5,

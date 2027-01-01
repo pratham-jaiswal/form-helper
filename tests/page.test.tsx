@@ -41,7 +41,7 @@ describe("Home page", () => {
 
     fireEvent.click(screen.getByLabelText("Language"));
     fireEvent.click(screen.getByText("हिन्दी"));
-    expect(screen.getByText("आइए, आपका फॉर्म बनाएं।")).toBeTruthy();
+    expect(screen.getByText("नमस्ते! आप किस लिए फॉर्म बनाना चाहते हैं?")).toBeTruthy();
   });
 
   it("loads connected user, sends a message, and transitions to PreviewView", async () => {

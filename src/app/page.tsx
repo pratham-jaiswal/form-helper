@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, CheckCircle2, ExternalLink, Globe2, LockKeyhole, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, CheckCircle2, ChevronDown, ExternalLink, FolderOpen, Globe2, Loader2, LockKeyhole, LogOut, Mic, Square, SquarePen, Volume2, VolumeX, X } from "lucide-react";
 import { z } from "zod";
 import { Navbar } from "../components/Navbar";
 import { PreviewView, type FormResponseEntry, type LookupAccess, type LookupEntry, type SharingMode } from "../components/PreviewView";
@@ -15,6 +15,13 @@ import { mergeSharingEmails } from "../lib/sharing-emails";
 type Message = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string }[] };
 type ExistingForm = { id: string; name: string; modifiedTime?: string };
 type ToastItem = { id: string; message: string; tone: "error" | "info"; expanded?: boolean };
+
+function createClientId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 export default function Home() {
   const [language, setLanguage] = useLanguage("en");
@@ -32,6 +39,7 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
   const [existingForms, setExistingForms] = useState<ExistingForm[]>([]);
+  const [existingOpen, setExistingOpen] = useState(false);
   const [selectedFormId, setSelectedFormId] = useState("");
   const [formMode, setFormMode] = useState<"create" | "edit">("create");
   const [sharingMode, setSharingMode] = useState<SharingMode>("restricted");
@@ -50,13 +58,18 @@ export default function Home() {
   const [responses, setResponses] = useState<FormResponseEntry[]>([]);
 
   const [draftHistory, setDraftHistory] = useState<FormSpec[]>([]);
+  const [conversationSummary, setConversationSummary] = useState<string | null>(null);
+  const [compactedCount, setCompactedCount] = useState(0);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const operationId = useRef<string | null>(null);
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const transcriptEnd = useRef<HTMLDivElement>(null);
   const viewHeading = useRef<HTMLHeadingElement>(null);
   const pushToast = useCallback((toastMessage: string, tone: "error" | "info" = "error") => {
-    const id = crypto.randomUUID();
+    const id = createClientId();
     setToasts((previous) => [...previous.slice(-3), { id, message: toastMessage, tone }]);
     window.setTimeout(() => {
       setToasts((previous) => previous.filter((item) => item.id !== id));
@@ -85,6 +98,8 @@ export default function Home() {
           const savedDraft = formSpecSchema.safeParse(state.draft);
           if (savedDraft.success) setDraft(savedDraft.data);
           if (Array.isArray(state.messages)) setMessages(state.messages.filter((entry: Message) => (entry.role === "user" || entry.role === "assistant") && typeof entry.content === "string").slice(-24));
+          if (typeof state.conversationSummary === "string") setConversationSummary(state.conversationSummary);
+          if (typeof state.compactedCount === "number" && state.compactedCount >= 0) setCompactedCount(state.compactedCount);
           if (isSupportedLanguage(state.language)) setLanguage(state.language);
           if (savedDraft.success && state.preview === true) setPreview(true);
           if (typeof state.operationId === "string") operationId.current = state.operationId;
@@ -114,13 +129,17 @@ export default function Home() {
     return () => { active = false; };
   }, [pushToast, setLanguage]);
 
-  useEffect(() => {
+  const refreshExistingForms = useCallback(() => {
     if (!email) return;
     fetch("/api/forms/list", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject())
       .then((data) => { if (Array.isArray(data.forms)) setExistingForms(data.forms); })
       .catch(() => setExistingForms([]));
   }, [email]);
+
+  useEffect(() => {
+    refreshExistingForms();
+  }, [refreshExistingForms]);
 
   useEffect(() => {
     if (!preview || sharingMode !== "specific" || !email || !lookupAccess.contacts) return;
@@ -144,7 +163,52 @@ export default function Home() {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [email, lookupAccess.contacts, preview, sharingEmailInput, sharingMode, showError, text.lookupUnavailable]);
 
-  useEffect(() => { transcriptEnd.current?.scrollIntoView({ block: "nearest" }); }, [messages, busy]);
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    if (!message) {
+      el.style.height = "28px";
+      el.style.overflowY = "hidden";
+      return;
+    }
+    el.style.height = "28px";
+    const nextHeight = Math.min(el.scrollHeight, 70);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > 70 ? "auto" : "hidden";
+  }, [message]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const updateViewport = () => {
+      const keyboardOpen = window.innerHeight - vv.height > 120;
+      document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
+      document.documentElement.style.setProperty("--visual-viewport-height", `${vv.height}px`);
+    };
+    updateViewport();
+    vv.addEventListener("resize", updateViewport);
+    return () => {
+      vv.removeEventListener("resize", updateViewport);
+      document.documentElement.classList.remove("keyboard-open");
+      document.documentElement.style.removeProperty("--visual-viewport-height");
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = conversationRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages, busy, suggestions, draft]);
+
+  useEffect(() => {
+    if (!confirmClearOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmClearOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [confirmClearOpen]);
 
   useEffect(() => {
     if (preview || result) {
@@ -167,13 +231,21 @@ export default function Home() {
     if (!value || busy || !email) return;
     if (voice.listening) voice.toggleListening();
     voice.stopSpeaking();
+    const uncompactedHistory = messages.slice(compactedCount).slice(-24).map(({ role, content }) => ({ role, content }));
     setMessage("");
     setBusy(true);
     setMessages((previous) => [...previous, { role: "user" as const, content: value }].slice(-24));
     try {
       const response = await fetch("/api/agent", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: value, language, history: messages.slice(-6).map(({ role, content }) => ({ role, content })), draft, webSearch }),
+        body: JSON.stringify({
+          message: value,
+          language,
+          history: uncompactedHistory,
+          ...(conversationSummary ? { summary: conversationSummary } : {}),
+          draft,
+          webSearch,
+        }),
       });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) {
@@ -191,9 +263,13 @@ export default function Home() {
       const aiSuggestions = Array.isArray(data.suggestions) ? data.suggestions.filter((suggestion: unknown): suggestion is string => typeof suggestion === "string").slice(0, 4) : [];
       setSuggestions(aiSuggestions.length ? aiSuggestions : text.defaultSuggestions);
       const sources = Array.isArray(data.sources) ? data.sources.filter((source: { title?: unknown; url?: unknown }) => typeof source.title === "string" && typeof source.url === "string" && source.url.startsWith("https://")).slice(0, 6) : [];
+      if (typeof data.summary === "string" && data.summary.trim()) {
+        setConversationSummary(data.summary.trim());
+        setCompactedCount(Math.max(0, messages.length - 6));
+      }
       setMessages((previous) => [...previous, { role: "assistant" as const, content: data.reply_to_user, sources }].slice(-24));
       if (data.status === "ready_to_create" && validatedDraft?.success) {
-        operationId.current = crypto.randomUUID();
+        operationId.current = createClientId();
         setPreview(true);
       }
       if (sound) voice.speak(data.reply_to_user);
@@ -207,7 +283,7 @@ export default function Home() {
   async function connectGoogle(access?: LookupAccess) {
     setConnecting(true);
     try {
-      sessionStorage.setItem("formhelper-draft", JSON.stringify({ draft, messages, language, preview, operationId: operationId.current, sharingMode, sharingEmails, sharingEmailInput, sharingGroupEmail, formMode, selectedFormId, linkedSheetId }));
+      sessionStorage.setItem("formhelper-draft", JSON.stringify({ draft, messages, conversationSummary, compactedCount, language, preview, operationId: operationId.current, sharingMode, sharingEmails, sharingEmailInput, sharingGroupEmail, formMode, selectedFormId, linkedSheetId }));
       const response = await fetch(access ? `/api/auth/google/start?access=${access}` : "/api/auth/google/start", { method: "POST" });
       const data = await response.json();
       if (!response.ok || typeof data.url !== "string" || new URL(data.url).origin !== "https://accounts.google.com") {
@@ -244,7 +320,7 @@ export default function Home() {
     if (!email) { await connectGoogle(); return; }
     setBusy(true);
     setPartialLink("");
-    operationId.current ??= crypto.randomUUID();
+    operationId.current ??= createClientId();
     try {
       const response = formMode === "edit" && selectedFormId
         ? await fetch(`/api/forms/${encodeURIComponent(selectedFormId)}`, {
@@ -278,15 +354,19 @@ export default function Home() {
           return;
         }
         if (typeof data.editUrl === "string") setPartialLink(data.editUrl);
-        throw new Error("Creation uncertain");
+        throw new Error(typeof data.error === "string" ? data.error : "Save failed");
       }
       if (typeof data.editUrl !== "string") throw new Error("Invalid result");
       const responderUrl = typeof data.responderUrl === "string" ? data.responderUrl : data.editUrl.replace("/edit", "");
       setResult({ editUrl: data.editUrl, responderUrl, sharing: sharingMode === "anyone" ? "anyone_with_link" : "restricted_or_unknown" });
       setPreview(false);
       if (sound) voice.speak(text.done);
-    } catch {
-      showError(text.creationUncertain);
+    } catch (err) {
+      if (formMode === "edit") {
+        showError(err instanceof Error && err.message && err.message !== "Invalid result" ? err.message : text.retry);
+      } else {
+        showError(text.creationUncertain);
+      }
     } finally { setBusy(false); }
   }
 
@@ -307,7 +387,8 @@ export default function Home() {
       setLinkedSheetId(typeof data.linkedSheetId === "string" ? data.linkedSheetId : "");
       setSharingEmails(Array.isArray(data.sharing?.emails) ? data.sharing.emails.join(", ") : "");
       setSharingEmailInput("");
-      operationId.current = crypto.randomUUID();
+      operationId.current = createClientId();
+      setExistingOpen(false);
       setPreview(true);
     } catch {
       showError(text.loadFormFailed);
@@ -360,7 +441,7 @@ export default function Home() {
   function rememberDraft(nextDraft: FormSpec) {
     setDraftHistory((history) => [...history.slice(-8), draft].filter((item): item is FormSpec => Boolean(item)));
     setDraft(nextDraft);
-    operationId.current = crypto.randomUUID();
+    operationId.current = createClientId();
   }
 
   function undoDraft() {
@@ -394,8 +475,11 @@ export default function Home() {
 
   function reset() {
     voice.stopSpeaking();
+    setConfirmClearOpen(false);
+    setExistingOpen(false);
     setMessages([]); setMessage(""); setDraft(null); setPreview(false); setResult(null);
-    setWebSearch(false); setSharingMode("restricted"); setSharingEmails(""); setSharingEmailInput(""); setSharingGroupEmail(""); setDraftHistory([]); setSuggestions([]); setResponses([]); setLinkedSheetId(""); setFormMode("create"); setSelectedFormId(""); setCopied(false); setManualCopy(false); setPartialLink(""); operationId.current = null;
+    setWebSearch(false); setSharingMode("restricted"); setSharingEmails(""); setSharingEmailInput(""); setSharingGroupEmail(""); setDraftHistory([]); setConversationSummary(null); setCompactedCount(0); setSuggestions([]); setResponses([]); setLinkedSheetId(""); setFormMode("create"); setSelectedFormId(""); setCopied(false); setManualCopy(false); setPartialLink(""); operationId.current = null;
+    refreshExistingForms();
   }
 
   return (
@@ -403,6 +487,15 @@ export default function Home() {
       <Navbar
         language={language}
         onLanguageChange={setLanguage}
+        menuAccount={{
+          email,
+          privacyNote: email ? text.private : text.privateLoggedOut,
+          canNewChat: !busy && (messages.length > 0 || draft !== null),
+          onNewChat: () => setConfirmClearOpen(true),
+          onSignOut: signOut,
+          newChatLabel: text.newChat,
+          signOutLabel: text.signOut,
+        }}
       />
 
       <main className="workspace">
@@ -450,7 +543,7 @@ export default function Home() {
             onRememberDraft={rememberDraft}
             onSelectSharingMode={(mode) => {
               setSharingMode(mode);
-              operationId.current = crypto.randomUUID();
+              operationId.current = createClientId();
             }}
             onSetSharingEmails={setSharingEmails}
             onSetSharingEmailInput={setSharingEmailInput}
@@ -469,12 +562,11 @@ export default function Home() {
             onCreateForm={() => void createForm()}
           />
         ) : (
-          <section className="conversation-view" aria-labelledby="conversation-title">
-            <div className="intro"><div><h1 id="conversation-title">{text.title}</h1><p>{text.subtitle}</p></div><span className="privacy-note"><LockKeyhole size={15} />{email ? text.private : text.privateLoggedOut}</span></div>
+          <section className="conversation-view" aria-label={text.title}>
             {!email && (
               <div className="auth-banner">
                 <div className="auth-banner-copy">
-                  <span>{text.signInPrompt}</span>
+                  <span className="auth-privacy-line"><LockKeyhole size={15} aria-hidden="true" />{text.privateLoggedOut}</span>
                   <p className="auth-invite-note">{text.inviteOnlyNote}</p>
                 </div>
                 <button type="button" className="button primary compact" disabled={connecting} onClick={() => connectGoogle()}>{connecting ? text.connecting : text.connect}</button>
@@ -482,97 +574,175 @@ export default function Home() {
             )}
             {email && (
               <div className="chat-account-bar">
-                <span className="chat-account-email" title={email}>{email}</span>
-                <button type="button" className="button secondary compact" onClick={signOut}>{text.signOut}</button>
+                <div className="chat-account-top">
+                  <span className="chat-account-email" title={email}>{email}</span>
+                  <div className="chat-account-actions">
+                    <button
+                      type="button"
+                      className="button secondary compact"
+                      onClick={() => setConfirmClearOpen(true)}
+                      disabled={busy || (messages.length === 0 && draft === null)}
+                      aria-label={text.newChat}
+                      title={text.newChat}
+                    >
+                      <SquarePen size={15} aria-hidden="true" />
+                      <span className="pill-label-full">{text.newChat}</span>
+                    </button>
+                    <button type="button" className="button secondary compact" onClick={signOut} aria-label={text.signOut} title={text.signOut}>
+                      <LogOut size={15} aria-hidden="true" />
+                      <span className="pill-label-full">{text.signOut}</span>
+                    </button>
+                  </div>
+                </div>
+                <span className="chat-account-note"><LockKeyhole size={14} aria-hidden="true" />{text.private}</span>
               </div>
             )}
-            {email && <div className="existing-form-bar"><label htmlFor="existing-form">{text.existing}</label><div><select id="existing-form" value={selectedFormId} onChange={(event) => setSelectedFormId(event.target.value)} disabled={busy}><option value="">{text.chooseExisting}</option>{existingForms.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}</select><button type="button" className="button secondary compact" onClick={openExistingForm} disabled={!selectedFormId || busy}>{text.openExisting}</button></div></div>}
-            <div className="conversation" aria-live="polite" aria-relevant="additions text">
+            {email && (
+              <div className="existing-form-accordion">
+                <button
+                  type="button"
+                  className={`existing-form-toggle${existingOpen ? " is-open" : ""}`}
+                  aria-expanded={existingOpen}
+                  onClick={() => setExistingOpen((open) => !open)}
+                >
+                  <span>{text.existing}</span>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </button>
+                {existingOpen && (
+                  <div className="existing-form-panel">
+                    <select id="existing-form" aria-label={text.existing} value={selectedFormId} onChange={(event) => setSelectedFormId(event.target.value)} disabled={busy}>
+                      <option value="">{text.chooseExisting}</option>
+                      {existingForms.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}
+                    </select>
+                    <button type="button" className="button secondary compact" onClick={openExistingForm} disabled={!selectedFormId || busy} aria-label={text.openExisting} title={text.openExisting}>
+                      <FolderOpen size={15} aria-hidden="true" />
+                      <span className="pill-label-full">{text.openExisting}</span>
+                      <span className="pill-label-short">{text.openExistingShort}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="conversation" ref={conversationRef} aria-live="polite" aria-relevant="additions text">
               <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble">{text.greeting}</div></div>
               {messages.map((entry, index) => <div className={`message-row ${entry.role}`} key={`${index}-${entry.role}`}>{entry.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span>}<div className="message-bubble">{entry.content}{entry.sources && entry.sources.length > 0 && <div className="message-sources"><strong>{text.sources}</strong>{entry.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} <ExternalLink size={14} /></a>)}</div>}</div></div>)}
               {busy && <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble thinking">{text.thinking}</div></div>}
+              {draft && <button className="review-link" type="button" onClick={() => setPreview(true)}><CheckCircle2 size={17} />{text.previewButton}</button>}
+              {email && suggestions.length > 0 && <div className="suggestion-chips" aria-label="Suggested replies">{suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => applySuggestion(suggestion)}>{suggestion}</button>)}</div>}
               <div ref={transcriptEnd} />
             </div>
-            {draft && <button className="review-link" type="button" onClick={() => setPreview(true)}><CheckCircle2 size={17} />{text.previewButton}</button>}
-            {email && suggestions.length > 0 && <div className="suggestion-chips" aria-label="Suggested replies">{suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => applySuggestion(suggestion)}>{suggestion}</button>)}</div>}
-            <form className="composer" onSubmit={sendMessage}>
-              <div className="composer-input-wrap tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
-                <input
-                  id="message"
-                  aria-label={text.type}
-                  value={message}
-                  onChange={(event) => setMessage(event.target.value)}
-                  placeholder={email ? text.placeholder : text.signInPrompt}
-                  maxLength={4000}
-                  disabled={!email || busy}
-                />
-              </div>
-              <div className="composer-toolbar">
-                <div className="composer-tools">
-                  <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
-                    <button
-                      className={`composer-pill ${voice.listening ? "is-listening" : ""}`}
-                      type="button"
-                      onClick={voice.toggleListening}
-                      disabled={!email || !voice.available || busy || voice.transcribing}
-                      aria-pressed={voice.listening}
-                    >
-                      {voice.listening ? <MicOff size={15} /> : <Mic size={15} />}
-                      <span>{voice.listening ? text.stop : text.speak}</span>
-                    </button>
-                  </span>
-                  <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
-                    <button
-                      type="button"
-                      className={`composer-pill ${webSearch ? "is-active" : ""}`}
-                      role="switch"
-                      aria-checked={webSearch}
-                      aria-label={text.search}
+            <div className="composer-dock">
+              <form className="composer" onSubmit={sendMessage}>
+                <div className="composer-input-row">
+                  <div className="composer-input-wrap tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
+                    <textarea
+                      ref={textareaRef}
+                      id="message"
+                      rows={1}
+                      aria-label={text.type}
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      placeholder={email ? text.placeholder : text.signInPrompt}
+                      maxLength={4000}
                       disabled={!email || busy}
-                      onClick={() => setWebSearch(!webSearch)}
-                    >
-                      <Globe2 size={15} />
-                      <span>{text.search}</span>
-                    </button>
-                  </span>
+                    />
+                  </div>
                   <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
                     <button
-                      type="button"
-                      className={`composer-pill ${sound ? "is-active" : ""}`}
-                      role="switch"
-                      aria-checked={sound}
-                      aria-label={sound ? text.soundOn : text.soundOff}
-                      title={!email ? text.loginToUse : sound ? text.soundOn : text.soundOff}
-                      disabled={!email}
-                      onClick={() => { if (sound) voice.stopSpeaking(); setSound(!sound); }}
+                      className="composer-send"
+                      type="submit"
+                      aria-label={!email ? text.loginToUse : text.send}
+                      disabled={!email || !message.trim() || busy}
                     >
-                      {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
-                      <span>{text.voiceReplies}</span>
+                      <ArrowUp size={15} />
                     </button>
                   </span>
-                  {email && (voice.listening || busy || voice.transcribing || voice.speaking) && (
-                    <span className="voice-status" role="status">
-                      {voice.listening ? text.listening : (busy || voice.transcribing) ? text.thinking : text.speaking}
-                    </span>
-                  )}
                 </div>
-                <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
-                  <button
-                    className="composer-send"
-                    type="submit"
-                    aria-label={!email ? text.loginToUse : text.send}
-                    disabled={!email || !message.trim() || busy}
-                  >
-                    <ArrowUp size={17} />
-                  </button>
-                </span>
-              </div>
-              {!voice.available && <p className="small-notice">{text.missingMic}</p>}
-              {webSearch && <p className="search-help">{text.searchHelp}</p>}
-            </form>
+                <div className="composer-toolbar">
+                  <div className="composer-tools">
+                    <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
+                      <button
+                        className={`composer-pill ${voice.listening || voice.transcribing ? "is-listening" : ""}`}
+                        type="button"
+                        onClick={voice.toggleListening}
+                        disabled={!email || !voice.available || busy || voice.transcribing}
+                        aria-pressed={voice.listening}
+                        aria-label={voice.transcribing ? text.processing : voice.listening ? text.stop : text.speak}
+                      >
+                        {voice.transcribing ? (
+                          <Loader2 size={14} className="spin" aria-hidden="true" />
+                        ) : voice.listening ? (
+                          <Square size={12} fill="currentColor" aria-hidden="true" />
+                        ) : (
+                          <Mic size={15} aria-hidden="true" />
+                        )}
+                        <span className="pill-label-full">{voice.transcribing ? text.processing : voice.listening ? text.listening : text.speak}</span>
+                        <span className="pill-label-short">{voice.transcribing ? text.processing : voice.listening ? text.listening : text.speakShort}</span>
+                      </button>
+                    </span>
+                    <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
+                      <button
+                        type="button"
+                        className={`composer-pill ${webSearch ? "is-active" : ""}`}
+                        role="switch"
+                        aria-checked={webSearch}
+                        aria-label={text.search}
+                        disabled={!email || busy}
+                        onClick={() => setWebSearch(!webSearch)}
+                      >
+                        <Globe2 size={15} />
+                        <span className="pill-label-full">{text.search}</span>
+                        <span className="pill-label-short">{text.searchShort}</span>
+                      </button>
+                    </span>
+                    <span className="tip-wrap" data-tooltip={!email ? text.loginToUse : undefined} title={!email ? text.loginToUse : undefined}>
+                      <button
+                        type="button"
+                        className={`composer-pill ${sound ? "is-active" : ""}`}
+                        role="switch"
+                        aria-checked={sound}
+                        aria-label={sound ? text.soundOn : text.soundOff}
+                        title={!email ? text.loginToUse : sound ? text.soundOn : text.soundOff}
+                        disabled={!email}
+                        onClick={() => { if (sound) voice.stopSpeaking(); setSound(!sound); }}
+                      >
+                        {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                        <span className="pill-label-full">{text.voiceReplies}</span>
+                        <span className="pill-label-short">{text.voiceRepliesShort}</span>
+                      </button>
+                    </span>
+                  </div>
+                </div>
+                {!voice.available && <p className="small-notice">{text.missingMic}</p>}
+              </form>
+            </div>
           </section>
         )}
       </main>
+      {confirmClearOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setConfirmClearOpen(false);
+          }}
+        >
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="clear-chat-title">
+            <h2 id="clear-chat-title">{text.newChat}</h2>
+            <p>{text.clearChatPrompt}</p>
+            <div className="modal-actions">
+              <button type="button" className="button secondary compact" onClick={() => setConfirmClearOpen(false)}>{text.cancel}</button>
+              <button type="button" className="button primary compact" onClick={reset}>{text.clearChatConfirm}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {toasts.length > 0 && (
         <div className="toast-stack" aria-live="polite">
           {toasts.map((toast, idx) => (

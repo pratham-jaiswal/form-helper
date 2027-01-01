@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
-import { ArrowLeft, Check, CheckCircle2, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, ExternalLink, X } from "lucide-react";
 import type { FormSpec } from "../lib/form-spec";
 import type { TranslationStrings } from "../lib/i18n";
-import { mergeSharingEmails } from "../lib/sharing-emails";
+import { isWorkspaceEmail, mergeSharingEmails } from "../lib/sharing-emails";
 
 export type SharingMode = "restricted" | "anyone" | "specific" | "group";
 export type LookupAccess = "contacts" | "groups";
@@ -47,7 +47,7 @@ type PreviewViewProps = {
   onConnectGoogle: (access?: LookupAccess) => void;
   onToggleGroupsOpen: () => void;
   onLoadGroups: (pageToken?: string) => void;
-  onLoadResponses: () => void;
+  onLoadResponses?: () => void;
   onCreateForm: () => void;
 };
 
@@ -89,7 +89,6 @@ export function PreviewView({
   onConnectGoogle,
   onToggleGroupsOpen,
   onLoadGroups,
-  onLoadResponses,
   onCreateForm,
 }: PreviewViewProps) {
   return (
@@ -158,7 +157,9 @@ export function PreviewView({
         <div className="sharing-mode-row">
           <button type="button" aria-pressed={sharingMode === "restricted"} onClick={() => onSelectSharingMode("restricted")}>{text.restricted}</button>
           <button type="button" aria-pressed={sharingMode === "specific"} onClick={() => onSelectSharingMode("specific")}>{text.specificPeople}</button>
-          <button type="button" aria-pressed={sharingMode === "group"} onClick={() => onSelectSharingMode("group")}>{text.group}</button>
+          {isWorkspaceEmail(email) && (
+            <button type="button" aria-pressed={sharingMode === "group"} onClick={() => onSelectSharingMode("group")}>{text.group}</button>
+          )}
           <button type="button" aria-pressed={sharingMode === "anyone"} onClick={() => onSelectSharingMode("anyone")}>{text.anyoneLink}</button>
         </div>
         {sharingMode === "specific" && (
@@ -219,7 +220,7 @@ export function PreviewView({
             {!lookupAccess.contacts && <button className="lookup-action" type="button" onClick={() => onConnectGoogle("contacts")}>{text.connectContacts}</button>}
             {lookupAccess.contacts && contactStatus === "loading" && sharingEmailInput.trim() && <span className="lookup-status" role="status">{text.lookupLoading}</span>}
             {lookupAccess.contacts && contactStatus === "error" && (
-              <button className="lookup-action" type="button" onClick={() => onConnectGoogle("contacts")}>{text.connectContacts}</button>
+              <span className="lookup-status" role="status">{text.lookupUnavailable}</span>
             )}
             {lookupAccess.contacts && contactStatus === "idle" && sharingEmailInput.trim() && contactMatches.query === sharingEmailInput.trim() && contactMatches.entries.length === 0 && (
               <span className="lookup-status" role="status">{text.noContacts}</span>
@@ -247,7 +248,7 @@ export function PreviewView({
             )}
           </div>
         )}
-        {sharingMode === "group" && (
+        {isWorkspaceEmail(email) && sharingMode === "group" && (
           <div className="email-list">
             <label htmlFor="sharing-group">{text.groupEmail}</label>
             <input
@@ -268,7 +269,7 @@ export function PreviewView({
               <div className="group-results">
                 {groupsStatus === "loading" && <span className="lookup-status" role="status">{text.lookupLoading}</span>}
                 {groupsStatus === "error" && (
-                  <button className="lookup-action" type="button" onClick={() => onConnectGoogle("groups")}>{text.connectGroups}</button>
+                  <span className="lookup-status" role="status">{text.lookupUnavailable}</span>
                 )}
                 {groupsLoaded && (
                   <ul className="lookup-results">
@@ -305,7 +306,15 @@ export function PreviewView({
       </fieldset>
       {formMode === "edit" && selectedFormId && (
         <div className="form-tools">
-          <button type="button" className="button secondary" onClick={onLoadResponses}>{text.viewResponses}</button>
+          <a
+            className="button secondary"
+            href={`https://docs.google.com/forms/d/${encodeURIComponent(selectedFormId)}/edit#responses`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span>{text.viewResponses}</span>
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
           {linkedSheetId ? (
             <a className="button secondary" href={`https://docs.google.com/spreadsheets/d/${linkedSheetId}/edit`} target="_blank" rel="noreferrer">{text.linkedSheet}</a>
           ) : (
