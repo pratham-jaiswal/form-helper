@@ -19,6 +19,59 @@ function resolveTtsModels(): string[] {
   return parsed.length ? [...new Set(parsed)] : DEFAULT_TTS_MODELS;
 }
 
+function pcm16ToWav(pcm: Buffer, sampleRate = 24000): Buffer {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+async function readAudioStream(response: Response): Promise<Buffer | null> {
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const audioChunks: Buffer[] = [];
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(payload) as {
+          choices?: Array<{ delta?: { audio?: { data?: unknown } } }>;
+        };
+        const chunk = parsed.choices?.[0]?.delta?.audio?.data;
+        if (typeof chunk === "string" && chunk.length > 0) {
+          audioChunks.push(Buffer.from(chunk, "base64"));
+        }
+      } catch {
+        // Ignore malformed SSE keepalive/partial lines
+      }
+    }
+  }
+
+  return audioChunks.length ? pcm16ToWav(Buffer.concat(audioChunks)) : null;
+}
+
 export async function POST(request: Request) {
   const identity = await requestIdentity(request);
   if (!identity) return Response.json({ error: "Not allowed" }, { status: 403 });
@@ -56,8 +109,9 @@ export async function POST(request: Request) {
         },
         body: JSON.stringify({
           model,
+          stream: true,
           modalities: ["text", "audio"],
-          audio: { voice: "alloy", format: "mp3" },
+          audio: { voice: "alloy", format: "pcm16" },
           messages: [
             {
               role: "system",
@@ -74,15 +128,11 @@ export async function POST(request: Request) {
       }
       if (!response.ok) continue;
 
-      const data = (await response.json()) as {
-        choices?: Array<{ message?: { audio?: { data?: unknown } } }>;
-      };
-      const audioBase64 = data.choices?.[0]?.message?.audio?.data;
-      if (typeof audioBase64 === "string" && audioBase64.length > 0) {
-        const audioBytes = Buffer.from(audioBase64, "base64");
-        return new Response(audioBytes, {
+      const wav = await readAudioStream(response);
+      if (wav) {
+        return new Response(new Uint8Array(wav), {
           headers: {
-            "Content-Type": "audio/mpeg",
+            "Content-Type": "audio/wav",
             "Cache-Control": "no-store",
           },
         });
