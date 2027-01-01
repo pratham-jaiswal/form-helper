@@ -3,7 +3,7 @@ import { getIronSession, sealData, unsealData } from "iron-session";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import type { PendingOAuth } from "./google-oauth.ts";
-import { getRedis } from "./redis.ts";
+import { getRedis, redisKey } from "./redis.ts";
 
 const credentialsSchema = z.object({
   access_token: z.string().min(1),
@@ -31,7 +31,7 @@ function sessionPassword() {
 }
 
 function sessionKey(id: string) {
-  return `formhelper:session:${id}`;
+  return redisKey("session", id);
 }
 
 export async function getSession() {

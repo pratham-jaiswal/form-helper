@@ -14,11 +14,14 @@ vi.mock("ioredis", () => ({
 
 describe("getRedis", () => {
   const prevUrl = process.env.REDIS_URL;
+  const prevPrefix = process.env.REDIS_KEY_PREFIX;
   const prevEnv = process.env.NODE_ENV;
 
   afterEach(() => {
     if (prevUrl === undefined) delete process.env.REDIS_URL;
     else process.env.REDIS_URL = prevUrl;
+    if (prevPrefix === undefined) delete process.env.REDIS_KEY_PREFIX;
+    else process.env.REDIS_KEY_PREFIX = prevPrefix;
     vi.stubEnv("NODE_ENV", prevEnv ?? "test");
     vi.resetModules();
     vi.clearAllMocks();
@@ -46,5 +49,18 @@ describe("getRedis", () => {
     expect(first).not.toBeNull();
     expect(first).toBe(second);
     expect(mockConstructor).toHaveBeenCalledOnce();
+  });
+
+  it("namespaces keys for local/dev vs production and supports REDIS_KEY_PREFIX", async () => {
+    delete process.env.REDIS_KEY_PREFIX;
+    vi.stubEnv("NODE_ENV", "development");
+    const { redisKey } = await import("@/lib/redis");
+    expect(redisKey("session", "123")).toBe("formhelper:local:session:123");
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect(redisKey("rl", "agent", "u1")).toBe("formhelper:rl:agent:u1");
+
+    process.env.REDIS_KEY_PREFIX = "custom:prefix:";
+    expect(redisKey("op", "abc")).toBe("custom:prefix:op:abc");
   });
 });

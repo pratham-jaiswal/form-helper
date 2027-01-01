@@ -1,4 +1,4 @@
-import { getRedis } from "./redis.ts";
+import { getRedis, redisKey } from "./redis.ts";
 
 type Operation = {
   id: string;
@@ -65,7 +65,7 @@ export function getStore() {
 }
 
 function opKey(id: string) {
-  return `formhelper:op:${id}`;
+  return redisKey("op", id);
 }
 
 export type StoreRedis = {

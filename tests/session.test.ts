@@ -32,9 +32,13 @@ vi.mock("iron-session", async (importOriginal) => {
   };
 });
 
-vi.mock("@/lib/redis", () => ({
-  getRedis: () => mockRedisClient,
-}));
+vi.mock("@/lib/redis", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/redis")>();
+  return {
+    ...actual,
+    getRedis: () => mockRedisClient,
+  };
+});
 
 const { storeGoogleCredentials, loadGoogleCredentials, clearGoogleSession } = await import("@/lib/session");
 
@@ -81,7 +85,7 @@ describe("session storage", () => {
 
     expect(typeof cookieSession.id).toBe("string");
     expect(cookieSession.credentials).toBeUndefined();
-    const rawInRedis = redisStore.get(`formhelper:session:${String(cookieSession.id)}`);
+    const rawInRedis = redisStore.get(`formhelper:local:session:${String(cookieSession.id)}`);
     expect(rawInRedis).toBeDefined();
     expect(rawInRedis).not.toContain("acc-2");
 

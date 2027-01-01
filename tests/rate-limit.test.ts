@@ -33,7 +33,7 @@ describe("withinRateLimit", () => {
     };
 
     expect(await withinRateLimit("tts", "sub-1", 2, 60, mockRedis)).toBe(true);
-    expect(expiries.get("formhelper:rl:tts:sub-1")).toBe(60);
+    expect(expiries.get("formhelper:local:rl:tts:sub-1")).toBe(60);
     expect(await withinRateLimit("tts", "sub-1", 2, 60, mockRedis)).toBe(true);
     expect(await withinRateLimit("tts", "sub-1", 2, 60, mockRedis)).toBe(false);
   });

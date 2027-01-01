@@ -1,4 +1,4 @@
-import { getRedis } from "./redis.ts";
+import { getRedis, redisKey } from "./redis.ts";
 
 export type RateLimitRedis = {
   incr: (key: string) => Promise<number>;
@@ -15,7 +15,7 @@ export async function withinRateLimit(
   redisClient: RateLimitRedis | null = getRedis(),
 ): Promise<boolean> {
   if (redisClient) {
-    const key = `formhelper:rl:${route}:${identity}`;
+    const key = redisKey("rl", route, identity);
     const count = await redisClient.incr(key);
     if (count === 1) await redisClient.expire(key, windowSeconds);
     return count <= limit;
