@@ -109,4 +109,63 @@ describe("useVoiceAssistant", () => {
       globalThis.fetch = prevFetch;
     }
   });
+
+  it("falls back to MediaRecorder on SpeechRecognition service-not-allowed and reports NotAllowedError clearly", async () => {
+    const mockInstance: {
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+      onresult: ((e: unknown) => void) | null;
+      onspeechend: (() => void) | null;
+      onerror: ((e: { error: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+      abort: () => void;
+    } = {
+      lang: "",
+      interimResults: false,
+      continuous: false,
+      onresult: null,
+      onspeechend: null,
+      onerror: null,
+      onend: null,
+      start() {},
+      stop() {},
+      abort() {},
+    };
+    (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = function () {
+      return mockInstance;
+    };
+
+    const getUserMedia = vi.fn(async () => {
+      throw new DOMException("Denied", "NotAllowedError");
+    });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    (globalThis as unknown as { MediaRecorder: unknown }).MediaRecorder = class {};
+
+    const onError = vi.fn();
+    const { result } = renderHook(() => useVoiceAssistant("en", vi.fn(), onError));
+
+    act(() => result.current.toggleListening());
+    expect(result.current.listening).toBe(true);
+
+    act(() => {
+      mockInstance.onspeechend?.();
+    });
+    expect(result.current.transcribing).toBe(true);
+
+    await act(async () => {
+      mockInstance.onerror?.({ error: "service-not-allowed" });
+    });
+
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(onError).toHaveBeenCalledWith(
+      "Microphone permission denied. Please allow microphone access in your browser and device settings.",
+    );
+    expect(result.current.listening).toBe(false);
+  });
 });

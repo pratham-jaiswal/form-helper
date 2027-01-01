@@ -89,4 +89,50 @@ describe("Home page", () => {
       expect(screen.getByText("Feedback")).toBeTruthy();
     });
   });
+
+  it("clears chat on sign out and surfaces 409 device-in-use errors", async () => {
+    globalThis.fetch = vi.fn(async (url: string | URL) => {
+      const target = String(url);
+      if (target.includes("/api/auth/google/session")) {
+        return Response.json({
+          connected: true,
+          email: "test@example.com",
+          lookupAccess: { contacts: false, groups: false },
+        });
+      }
+      if (target.includes("/api/forms/list")) {
+        return Response.json({ forms: [] });
+      }
+      if (target.includes("/api/agent")) {
+        return Response.json(
+          { error: "Your account is currently in use on another device. Please use one device at a time." },
+          { status: 409 },
+        );
+      }
+      if (target.includes("/api/auth/google/disconnect")) {
+        return Response.json({ disconnected: true, revoked: true });
+      }
+      return Response.json({});
+    }) as unknown as typeof fetch;
+
+    render(<Home />);
+
+    await waitFor(() => {
+      expect(screen.getByText("test@example.com")).toBeTruthy();
+    });
+
+    const input = screen.getByLabelText("Or type your message") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "Make a survey" } });
+    fireEvent.submit(input.closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Your account is currently in use on another device. Please use one device at a time.")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Sign out" })[0]);
+    await waitFor(() => {
+      expect(screen.getByText("Connect Google account")).toBeTruthy();
+    });
+    expect(screen.queryByText("Make a survey")).toBeNull();
+  });
 });

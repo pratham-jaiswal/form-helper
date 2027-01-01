@@ -5,10 +5,15 @@ const mockStoreGoogleCredentials = vi.fn();
 const mockLookupContacts = vi.fn();
 const mockLookupGroups = vi.fn();
 
-vi.mock("@/lib/session", () => ({
-  loadGoogleCredentials: mockLoadGoogleCredentials,
-  storeGoogleCredentials: mockStoreGoogleCredentials,
-}));
+vi.mock("@/lib/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/session")>();
+  return {
+    ...actual,
+    loadGoogleCredentials: mockLoadGoogleCredentials,
+    storeGoogleCredentials: mockStoreGoogleCredentials,
+    withActiveDeviceLock: async (_sub: string, fn: () => Promise<unknown>) => fn(),
+  };
+});
 
 vi.mock("@/lib/google-oauth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/google-oauth")>();

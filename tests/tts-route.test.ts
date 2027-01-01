@@ -3,9 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockLoadGoogleCredentials = vi.fn();
 const mockWithinRateLimit = vi.fn();
 
-vi.mock("@/lib/session", () => ({
-  loadGoogleCredentials: mockLoadGoogleCredentials,
-}));
+vi.mock("@/lib/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/session")>();
+  return {
+    ...actual,
+    loadGoogleCredentials: mockLoadGoogleCredentials,
+    withActiveDeviceLock: async (_sub: string, fn: () => Promise<unknown>) => fn(),
+  };
+});
 
 vi.mock("@/lib/rate-limit", () => ({
   withinRateLimit: mockWithinRateLimit,
