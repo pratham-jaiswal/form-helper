@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getLanguageMeta, type Language } from "../lib/i18n";
+import { pickBestVoice, splitSpeechChunks } from "../lib/speech";
 
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
 type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> };
@@ -32,17 +33,27 @@ const subscribeAvailability = () => () => {};
 const browserAvailability = () => Boolean(recognitionConstructor()) || hasMediaRecorder();
 const serverAvailability = () => true;
 
-export function useVoiceAssistant(language: Language, onTranscript: (text: string) => void) {
+export function useVoiceAssistant(language: Language, onTranscript: (text: string) => void, onError?: (error: string) => void) {
   const recognition = useRef<Recognition | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const onErrorRef = useRef(onError);
   const available = useSyncExternalStore(subscribeAvailability, browserAvailability, serverAvailability);
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+
+  function reportVoiceError(err: string) {
+    onErrorRef.current?.(err);
+  }
 
   useEffect(() => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
@@ -57,11 +68,27 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       synth?.cancel();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
     };
   }, []);
 
   function stopSpeaking() {
     window.speechSynthesis?.cancel();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     setSpeaking(false);
   }
 
@@ -72,7 +99,6 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
     }
     try {
       stopSpeaking();
-      setVoiceError(null);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       const mediaRecorder = new MediaRecorder(stream);
@@ -97,14 +123,14 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
           const response = await fetch("/api/stt", { method: "POST", body: formData });
           const data = (await response.json()) as { text?: unknown; error?: unknown };
           if (!response.ok) {
-            setVoiceError(typeof data.error === "string" ? data.error : "unavailable");
+            reportVoiceError(typeof data.error === "string" ? data.error : "unavailable");
             return;
           }
           if (typeof data.text === "string" && data.text.trim()) {
             onTranscript(data.text.trim());
           }
         } catch {
-          setVoiceError("unavailable");
+          reportVoiceError("unavailable");
         } finally {
           setTranscribing(false);
         }
@@ -112,7 +138,7 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       mediaRecorder.start();
       setListening(true);
     } catch {
-      setVoiceError("unavailable");
+      reportVoiceError("unavailable");
       setListening(false);
     }
   }
@@ -128,7 +154,6 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       return;
     }
     stopSpeaking();
-    setVoiceError(null);
     const instance = new Constructor();
     recognition.current = instance;
     instance.lang = getLanguageMeta(language).speechLocale;
@@ -142,7 +167,7 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       if (text.trim()) onTranscript(text.trim());
     };
     instance.onerror = (event) => {
-      if (event.error !== "aborted") setVoiceError(event.error);
+      if (event.error !== "aborted") reportVoiceError(event.error);
       setListening(false);
     };
     instance.onend = () => { setListening(false); recognition.current = null; };
@@ -150,26 +175,66 @@ export function useVoiceAssistant(language: Language, onTranscript: (text: strin
       instance.start();
       setListening(true);
     } catch {
-      setVoiceError("unavailable");
+      reportVoiceError("unavailable");
+    }
+  }
+
+  async function speakCloudFallback(text: string) {
+    try {
+      const response = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.slice(0, 1000), language }),
+      });
+      if (!response.ok) {
+        setSpeaking(false);
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onplay = () => setSpeaking(true);
+      audio.onended = audio.onerror = () => stopSpeaking();
+      await audio.play();
+    } catch {
+      setSpeaking(false);
     }
   }
 
   function speak(text: string) {
-    if (!("speechSynthesis" in window)) return;
     stopSpeaking();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    if (!("speechSynthesis" in window)) {
+      void speakCloudFallback(trimmed);
+      return;
+    }
+
     const locale = getLanguageMeta(language).speechLocale;
     const voices = voicesRef.current.length ? voicesRef.current : window.speechSynthesis.getVoices();
-    const voice = voices.find((candidate) => candidate.lang.toLowerCase() === locale.toLowerCase())
-      ?? voices.find((candidate) => candidate.lang.toLowerCase().startsWith(language));
-    if (language !== "en" && !voice) return;
-    utterance.lang = locale;
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.9;
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = utterance.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(utterance);
+    const voice = pickBestVoice(voices, language, locale);
+
+    if (language !== "en" && !voice) {
+      void speakCloudFallback(trimmed);
+      return;
+    }
+
+    const chunks = splitSpeechChunks(trimmed);
+    chunks.forEach((chunk, index) => {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = locale;
+      if (voice) utterance.voice = voice;
+      utterance.rate = 0.94;
+      if (index === 0) utterance.onstart = () => setSpeaking(true);
+      if (index === chunks.length - 1) {
+        utterance.onend = utterance.onerror = () => setSpeaking(false);
+      }
+      window.speechSynthesis.speak(utterance);
+    });
   }
 
-  return { available, listening, transcribing, speaking, voiceError, toggleListening, speak, stopSpeaking };
+  return { available, listening, transcribing, speaking, toggleListening, speak, stopSpeaking };
 }
