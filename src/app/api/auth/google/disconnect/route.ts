@@ -1,7 +1,6 @@
 import { getGoogleConfig } from "../../../../../lib/google-config.ts";
 import { createGoogleClient } from "../../../../../lib/google-oauth.ts";
 import { requestIdentity } from "../../../../../lib/request-auth.ts";
-import { getSession, loadGoogleCredentials } from "../../../../../lib/session.ts";
 
 export const runtime = "nodejs";
 
@@ -9,9 +8,12 @@ export async function POST(request: Request) {
   const owner = await requestIdentity(request);
   if (!owner) return Response.json({ error: "Not allowed" }, { status: 403 });
   try {
-    const session = await getSession();
+    const { clearGoogleSession, loadGoogleCredentials } = await import("../../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
-    if (!credentials) return Response.json({ disconnected: true, revoked: true });
+    if (!credentials) {
+      await clearGoogleSession();
+      return Response.json({ disconnected: true, revoked: true });
+    }
     let revoked = false;
     try {
       if (credentials.refresh_token) {
@@ -22,7 +24,7 @@ export async function POST(request: Request) {
     } catch {
       revoked = false;
     }
-    session.destroy();
+    await clearGoogleSession();
     return Response.json({ disconnected: true, revoked });
   } catch {
     return Response.json({ error: "Could not disconnect. Please try again." }, { status: 500 });

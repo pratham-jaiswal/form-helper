@@ -6,8 +6,7 @@ import { createGoogleForm } from "../../../../lib/google-forms.ts";
 import { createGoogleClient } from "../../../../lib/google-oauth.ts";
 import { requestIdentity } from "../../../../lib/request-auth.ts";
 import { readJsonBody } from "../../../../lib/request-body.ts";
-import { loadGoogleCredentials, storeGoogleCredentials } from "../../../../lib/session.ts";
-import { getStore } from "../../../../lib/store.ts";
+import { claimFormOperation, finishFormOperation, getFormOperation, setFormOperationId } from "../../../../lib/store.ts";
 
 export const runtime = "nodejs";
 
@@ -35,6 +34,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Please check your form and try again." }, { status: 400 });
   }
   try {
+    const { loadGoogleCredentials, storeGoogleCredentials } = await import("../../../../lib/session.ts");
     const credentials = await loadGoogleCredentials();
     if (!credentials) return Response.json({ error: "Please connect your Google account." }, { status: 401 });
     const config = getGoogleConfig({ clientId: process.env.GCP_CLIENT_ID, clientSecret: process.env.GCP_CLIENT_SECRET, origin: process.env.SITE_URL, production: process.env.NODE_ENV === "production" });
@@ -46,16 +46,15 @@ export async function POST(request: Request) {
     const owner = credentials.sub;
     const sharing = input.sharing ?? (input.anyoneWithLink ? { mode: "anyone" as const } : { mode: "restricted" as const });
     const draftHash = createHash("sha256").update(JSON.stringify({ form: input.form, sharing })).digest("hex");
-    const store = getStore();
-    const claim = store.claimOperation(input.operationId, owner, draftHash);
+    const claim = await claimFormOperation(input.operationId, owner, draftHash);
     if (claim === "conflict") return Response.json({ error: "This form has changed. Please review it again." }, { status: 409 });
     if (claim === "existing") {
-      const operation = store.getOperation(input.operationId, owner);
+      const operation = await getFormOperation(input.operationId, owner);
       if (operation?.state === "complete" && operation.result) return Response.json(JSON.parse(operation.result));
       return Response.json({ error: "This form may already exist. Check Google Drive before trying again.", editUrl: operation?.form_id ? `https://docs.google.com/forms/d/${encodeURIComponent(operation.form_id)}/edit` : null }, { status: 409 });
     }
     try {
-      const result = await createGoogleForm(input.form, access.token, sharing.mode === "anyone", (formId) => store.setFormId(input.operationId, owner, formId));
+      const result = await createGoogleForm(input.form, access.token, sharing.mode === "anyone", (formId) => { void setFormOperationId(input.operationId, owner, formId); });
       if (sharing.mode === "specific" || sharing.mode === "group") {
         for (const email of sharing.mode === "specific" ? sharing.emails : [sharing.email]) {
           await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(result.formId)}/permissions?sendNotificationEmail=false&fields=id,emailAddress,type,role,view`, {
@@ -66,11 +65,11 @@ export async function POST(request: Request) {
           }).then((response) => { if (!response.ok) throw new Error("Sharing failed"); });
         }
       }
-      store.finishOperation(input.operationId, owner, "complete", JSON.stringify(result));
+      await finishFormOperation(input.operationId, owner, "complete", JSON.stringify(result));
       return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     } catch {
-      const operation = store.getOperation(input.operationId, owner);
-      store.finishOperation(input.operationId, owner, "uncertain", null);
+      const operation = await getFormOperation(input.operationId, owner);
+      await finishFormOperation(input.operationId, owner, "uncertain", null);
       return Response.json({ error: "This form may already exist. Check Google Drive before trying again.", editUrl: operation?.form_id ? `https://docs.google.com/forms/d/${encodeURIComponent(operation.form_id)}/edit` : null }, { status: 502 });
     }
   } catch {

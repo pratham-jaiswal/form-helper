@@ -3,18 +3,6 @@ import { requestIdentity } from "../../../lib/request-auth.ts";
 
 export const runtime = "nodejs";
 
-const sttCounts = new Map<string, { count: number; reset: number }>();
-
-function withinSttRateLimit(sub: string): boolean {
-  const now = Date.now();
-  for (const [key, value] of sttCounts) if (value.reset <= now) sttCounts.delete(key);
-  const current = sttCounts.get(sub);
-  if (current && current.count >= 20) return false;
-  if (!current && sttCounts.size >= 2000) return false;
-  sttCounts.set(sub, current ? { ...current, count: current.count + 1 } : { count: 1, reset: now + 60000 });
-  return true;
-}
-
 const DEFAULT_STT_MODELS = [
   "google/gemini-3.5-flash-lite",
   "google/gemini-2.5-flash-lite",
@@ -42,9 +30,10 @@ export async function POST(request: Request) {
   if (!identity) return Response.json({ error: "Not allowed" }, { status: 403 });
 
   const { loadGoogleCredentials } = await import("../../../lib/session.ts");
+  const { withinRateLimit } = await import("../../../lib/rate-limit.ts");
   const credentials = await loadGoogleCredentials();
   if (!credentials) return Response.json({ error: "Please connect your Google account." }, { status: 401 });
-  if (!withinSttRateLimit(credentials.sub)) {
+  if (!(await withinRateLimit("stt", credentials.sub, 30, 60))) {
     return Response.json({ error: "Please wait a moment and try again." }, { status: 429 });
   }
 
