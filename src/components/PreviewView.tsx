@@ -396,9 +396,9 @@ export function PreviewView({
           <h3>{text.viewResponses}</h3>
           {responses.slice(0, 20).map((response) => (
             <div className="response-row" key={response.responseId}>
-              <strong>{response.respondentEmail || "Anonymous response"}</strong>
+              <strong>{response.respondentEmail || text.anonymousResponse}</strong>
               {Object.entries(response.answers ?? {}).map(([question, values]) => (
-                <p key={question}><span>{question}</span>: {values.join(", ") || "No answer"}</p>
+                <p key={question}><span>{question}</span>: {values.join(", ") || text.noAnswer}</p>
               ))}
             </div>
           ))}

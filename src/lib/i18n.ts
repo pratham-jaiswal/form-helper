@@ -136,6 +136,19 @@ export type TranslationStrings = {
   requiredQuestion: string;
   optionsLabel: string;
   sharingConfirmedPrivate: string;
+  anonymousResponse: string;
+  noAnswer: string;
+  footerSupport: string;
+  agentSharing: {
+    personalNoGroup: string;
+    matchedContacts: string;
+    missingContact: string;
+    ambiguousContact: string;
+    groupLookupFailed: string;
+    ambiguousGroup: string;
+    missingGroupWithAvailable: string;
+    missingGroup: string;
+  };
   nav: {
     home: string;
     about: string;
@@ -427,6 +440,19 @@ export const translations: Record<Language, TranslationStrings> = {
     requiredQuestion: "Required",
     optionsLabel: "Options (one per line)",
     sharingConfirmedPrivate: "Restricted sharing is active as you chose.",
+    anonymousResponse: "Anonymous response",
+    noAnswer: "No answer",
+    footerSupport: "Support Me",
+    agentSharing: {
+      personalNoGroup: "Personal Google accounts don't have Google Groups. Would you like to share with Only you, Specific people, or Anyone with link instead?",
+      matchedContacts: "Matched {names}.",
+      missingContact: "I couldn't find a saved contact for {name} — please provide their email address.",
+      ambiguousContact: "Multiple contacts matched \"{query}\": {matches}. Please pick which one(s) to include.",
+      groupLookupFailed: "I couldn't look up your Google Groups for \"{query}\" — please provide the group's email address.",
+      ambiguousGroup: "Multiple Google Groups matched \"{query}\": {matches}. Please pick which group to share with.",
+      missingGroupWithAvailable: "I couldn't find a Google Group matching \"{query}\". Available groups: {groups}. Please pick one or provide the group's email address.",
+      missingGroup: "I couldn't find a Google Group matching \"{query}\" — please provide the group's email address.",
+    },
     nav: {
       home: "Home",
       about: "About",
@@ -457,7 +483,7 @@ export const translations: Record<Language, TranslationStrings> = {
         termsLink: "Terms of Service",
         privacyBodySuffix: " for full details.",
         creatorHeading: "Creator",
-        creatorPrefix: "Built and maintained by Pratham Jaiswal (MaxxDevs). If FormHelper saved you time, you can support the project on ",
+        creatorPrefix: "Built and maintained by Pratham Jaiswal. If FormHelper saved you time, you can support the project on ",
         patreonLink: "Patreon",
         creatorMid: " or reach out via the ",
         contactLink: "Contact",
@@ -548,7 +574,7 @@ export const translations: Record<Language, TranslationStrings> = {
         patreonLabel: "Patreon",
         patreonLink: "Support FormHelper on Patreon",
         maintainerHeading: "Maintainer",
-        maintainerBodyPrefix: "FormHelper is built and maintained by Pratham Jaiswal (MaxxDevs) in India. For privacy details, see our ",
+        maintainerBodyPrefix: "FormHelper is built and maintained by Pratham Jaiswal in India. For privacy details, see our ",
         privacyLink: "Privacy Policy",
         maintainerBodySuffix: ".",
       },
@@ -772,6 +798,19 @@ export const translations: Record<Language, TranslationStrings> = {
     requiredQuestion: "अनिवार्य",
     optionsLabel: "विकल्प (प्रत्येक पंक्ति में एक)",
     sharingConfirmedPrivate: "आपकी चुनी हुई सीमित शेयरिंग सक्रिय है।",
+    anonymousResponse: "गुमनाम जवाब",
+    noAnswer: "कोई उत्तर नहीं",
+    footerSupport: "सपोर्ट करें",
+    agentSharing: {
+      personalNoGroup: "व्यक्तिगत Google खातों में Google Groups समर्थित नहीं हैं। क्या आप इसके बजाय 'केवल आप', 'विशिष्ट लोग', या 'लिंक वाला कोई भी व्यक्ति' के साथ साझा करना चाहेंगे?",
+      matchedContacts: "{names} मिल गए।",
+      missingContact: "मुझे {name} के लिए कोई सेव किया गया संपर्क नहीं मिला — कृपया उनका ईमेल पता दें।",
+      ambiguousContact: "\"{query}\" के लिए एक से अधिक संपर्क मिले: {matches}। कृपया चुनें कि किसे शामिल करना है।",
+      groupLookupFailed: "मैं \"{query}\" के लिए आपके Google Groups नहीं खोज पाया — कृपया ग्रुप का ईमेल पता दें।",
+      ambiguousGroup: "\"{query}\" के लिए एक से अधिक Google Groups मिले: {matches}। कृपया चुनें कि किस ग्रुप के साथ साझा करना है।",
+      missingGroupWithAvailable: "मुझे \"{query}\" से मेल खाने वाला कोई Google Group नहीं मिला। उपलब्ध ग्रुप: {groups}। कृपया इनमें से एक चुनें या ग्रुप का ईमेल पता दें।",
+      missingGroup: "मुझे \"{query}\" से मेल खाने वाला कोई Google Group नहीं मिला — कृपया ग्रुप का ईमेल पता दें।",
+    },
     nav: {
       home: "होम",
       about: "परिचय",
@@ -803,7 +842,7 @@ export const translations: Record<Language, TranslationStrings> = {
         termsLink: "सेवा की शर्तें",
         privacyBodySuffix: " देखें।",
         creatorHeading: "निर्माता",
-        creatorPrefix: "इसे Pratham Jaiswal (MaxxDevs) द्वारा बनाया और संभाला जाता है। अगर FormHelper से आपका समय बचा हो, तो आप ",
+        creatorPrefix: "इसे Pratham Jaiswal द्वारा बनाया और संभाला जाता है। अगर FormHelper से आपका समय बचा हो, तो आप ",
         patreonLink: "Patreon",
         creatorMid: " पर सहायता कर सकते हैं या ",
         contactLink: "संपर्क",
@@ -894,7 +933,7 @@ export const translations: Record<Language, TranslationStrings> = {
         patreonLabel: "Patreon",
         patreonLink: "Patreon पर FormHelper का समर्थन करें",
         maintainerHeading: "संचालक",
-        maintainerBodyPrefix: "FormHelper को भारत में Pratham Jaiswal (MaxxDevs) द्वारा बनाया और संभाला जाता है। गोपनीयता जानकारी के लिए हमारी ",
+        maintainerBodyPrefix: "FormHelper को भारत में Pratham Jaiswal द्वारा बनाया और संभाला जाता है। गोपनीयता जानकारी के लिए हमारी ",
         privacyLink: "गोपनीयता नीति",
         maintainerBodySuffix: " देखें।",
       },

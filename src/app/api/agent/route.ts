@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agentRequestSchema } from "../../../lib/agent-request.ts";
 import { lookupContacts, lookupGroups } from "../../../lib/google-lookup.ts";
+import { translations, type Language } from "../../../lib/i18n.ts";
 import { callAgent, OpenRouterError } from "../../../lib/openrouter.ts";
 import { requestIdentity } from "../../../lib/request-auth.ts";
 import { readJsonBody } from "../../../lib/request-body.ts";
@@ -18,21 +19,27 @@ type AgentResponse = Awaited<ReturnType<typeof callAgent>> & {
   sharing?: SharingResult | null;
 };
 
+function formatTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : match,
+  );
+}
+
 /**
  * Enforces account-level sharing rules and resolves contact names and Google Group
  * queries into verified email addresses before returning the agent response.
  */
 async function resolveSharingResult(
   result: AgentResponse,
-  options: { isWorkspace: boolean; accessToken: string; accountEmail: string },
+  options: { isWorkspace: boolean; accessToken: string; accountEmail: string; language: Language },
 ): Promise<void> {
   if (!result.sharing) return;
+  const copy = translations[options.language].agentSharing;
 
   if (!options.isWorkspace && result.sharing.mode === "group") {
     result.sharing = null;
     result.status = "needs_info";
-    result.reply_to_user =
-      "Personal Google accounts don't have Google Groups. Would you like to share with Only you, Specific people, or Anyone with link instead?";
+    result.reply_to_user = copy.personalNoGroup;
     return;
   }
 
@@ -70,14 +77,14 @@ async function resolveSharingResult(
       result.status = "needs_info";
       const parts: string[] = [];
       if (resolvedNames.length > 0) {
-        parts.push(`Matched ${resolvedNames.join(", ")}.`);
+        parts.push(formatTemplate(copy.matchedContacts, { names: resolvedNames.join(", ") }));
       }
       for (const name of missingNames) {
-        parts.push(`I couldn't find a saved contact for ${name} — please provide their email address.`);
+        parts.push(formatTemplate(copy.missingContact, { name }));
       }
       for (const { query, matches } of ambiguousNames) {
         const formatted = matches.map((m) => (m.name ? `${m.name} <${m.email}>` : m.email)).join(", ");
-        parts.push(`Multiple contacts matched "${query}": ${formatted}. Please pick which one(s) to include.`);
+        parts.push(formatTemplate(copy.ambiguousContact, { query, matches: formatted }));
       }
       result.reply_to_user = parts.join(" ");
     }
@@ -106,15 +113,15 @@ async function resolveSharingResult(
         result.status = "needs_info";
         result.sharing.group = null;
         if (lookupFailed) {
-          result.reply_to_user = `I couldn't look up your Google Groups for "${groupQuery}" — please provide the group's email address.`;
+          result.reply_to_user = formatTemplate(copy.groupLookupFailed, { query: groupQuery });
         } else if (matches.length > 1) {
           const formatted = matches.slice(0, 5).map((g) => (g.name ? `${g.name} <${g.email}>` : g.email)).join(", ");
-          result.reply_to_user = `Multiple Google Groups matched "${groupQuery}": ${formatted}. Please pick which group to share with.`;
+          result.reply_to_user = formatTemplate(copy.ambiguousGroup, { query: groupQuery, matches: formatted });
         } else {
           const available = groups.slice(0, 5).map((g) => (g.name ? `${g.name} <${g.email}>` : g.email)).join(", ");
           result.reply_to_user = available
-            ? `I couldn't find a Google Group matching "${groupQuery}". Available groups: ${available}. Please pick one or provide the group's email address.`
-            : `I couldn't find a Google Group matching "${groupQuery}" — please provide the group's email address.`;
+            ? formatTemplate(copy.missingGroupWithAvailable, { query: groupQuery, groups: available })
+            : formatTemplate(copy.missingGroup, { query: groupQuery });
         }
       }
     }
@@ -154,6 +161,7 @@ export async function POST(request: Request) {
       isWorkspace,
       accessToken: credentials.access_token,
       accountEmail: credentials.email,
+      language: parsed.data.language,
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
