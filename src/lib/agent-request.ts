@@ -12,6 +12,11 @@ export const agentRequestSchema = z.strictObject({
   summary: z.string().trim().max(2000).nullable().optional(),
   draft: formSpecSchema.nullable().optional(),
   webSearch: z.boolean().default(false),
+  sharing: z.strictObject({
+    mode: z.enum(["restricted", "anyone", "specific", "group"]),
+    emails: z.array(z.string().trim().max(320)).max(50).optional(),
+    group: z.string().trim().max(320).nullable().optional(),
+  }).nullable().optional(),
 });
 
 export function isSameOrigin(origin: string | null, expected: string): boolean {

@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useMemo, useState, type RefObject } from "react";
 import { ArrowLeft, Check, CheckCircle2, ExternalLink, X } from "lucide-react";
 import type { FormSpec } from "../lib/form-spec";
 import type { TranslationStrings } from "../lib/i18n";
@@ -38,6 +38,8 @@ type PreviewViewProps = {
   onUndo: () => void;
   onMoveQuestion: (index: number, direction: -1 | 1) => void;
   onDuplicateQuestion: (index: number) => void;
+  onDeleteQuestion?: (index: number) => void;
+  onUpdateQuestion?: (index: number, patch: { title?: string; required?: boolean; options?: string[] }) => void;
   onRememberDraft: (nextDraft: FormSpec) => void;
   onSelectSharingMode: (mode: SharingMode) => void;
   onSetSharingEmails: (updater: (previous: string) => string) => void;
@@ -80,6 +82,8 @@ export function PreviewView({
   onUndo,
   onMoveQuestion,
   onDuplicateQuestion,
+  onDeleteQuestion,
+  onUpdateQuestion,
   onRememberDraft,
   onSelectSharingMode,
   onSetSharingEmails,
@@ -91,10 +95,15 @@ export function PreviewView({
   onLoadGroups,
   onCreateForm,
 }: PreviewViewProps) {
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const parsedSharingEmails = useMemo(() => mergeSharingEmails([], sharingEmails), [sharingEmails]);
+  const missingSpecificEmails =
+    sharingMode === "specific" && parsedSharingEmails.length === 0 && !sharingEmailInput.trim();
+
   return (
     <section className="preview-view" aria-labelledby="preview-title">
       <button className="back-button" type="button" disabled={busy || connecting} onClick={onBack}>
-        <ArrowLeft size={17} />{text.back}
+        <ArrowLeft size={17} aria-hidden="true" />{text.back}
       </button>
       <div className="preview-heading">
         <div>
@@ -102,7 +111,7 @@ export function PreviewView({
           <p>{text.previewHint}</p>
         </div>
         <div className="preview-heading-actions">
-          <span className="review-badge"><Check size={15} />{draft.items.length}</span>
+          <span className="review-badge"><Check size={15} aria-hidden="true" />{draft.items.length}</span>
           {draftHistoryCount > 0 && <button type="button" className="button secondary compact" onClick={onUndo}>{text.undo}</button>}
         </div>
       </div>
@@ -113,7 +122,7 @@ export function PreviewView({
         </div>
         <ol className="questions">
           {draft.items.map((item, index) => (
-            <li key={`${index}-${item.title}`}>
+            <li key={index}>
               <div className="question-top">
                 <span className="question-number">{index + 1}</span>
                 <div>
@@ -131,10 +140,67 @@ export function PreviewView({
                   ))}
                 </ul>
               )}
+              {editingIndex === index && (
+                <div className="question-edit-form">
+                  <label htmlFor={`question-title-${index}`}>{text.questionTitleLabel}</label>
+                  <input
+                    id={`question-title-${index}`}
+                    type="text"
+                    value={item.title}
+                    disabled={busy || connecting}
+                    onChange={(event) => onUpdateQuestion?.(index, { title: event.target.value })}
+                  />
+                  <label className="question-edit-required">
+                    <input
+                      type="checkbox"
+                      checked={item.required}
+                      disabled={busy || connecting}
+                      onChange={(event) => onUpdateQuestion?.(index, { required: event.target.checked })}
+                    />
+                    <span>{text.requiredQuestion}</span>
+                  </label>
+                  {"options" in item && Array.isArray(item.options) && (
+                    <>
+                      <label htmlFor={`question-options-${index}`}>{text.optionsLabel}</label>
+                      <textarea
+                        id={`question-options-${index}`}
+                        rows={Math.max(2, item.options.length)}
+                        value={item.options.join("\n")}
+                        disabled={busy || connecting}
+                        onChange={(event) =>
+                          onUpdateQuestion?.(index, {
+                            options: event.target.value.split("\n"),
+                          })
+                        }
+                      />
+                    </>
+                  )}
+                </div>
+              )}
               <div className="question-actions">
-                <button type="button" onClick={() => onMoveQuestion(index, -1)} disabled={index === 0}>{text.moveUp}</button>
-                <button type="button" onClick={() => onMoveQuestion(index, 1)} disabled={index === draft.items.length - 1}>{text.moveDown}</button>
-                <button type="button" onClick={() => onDuplicateQuestion(index)}>{text.duplicate}</button>
+                <button type="button" onClick={() => onMoveQuestion(index, -1)} disabled={index === 0 || busy || connecting}>{text.moveUp}</button>
+                <button type="button" onClick={() => onMoveQuestion(index, 1)} disabled={index === draft.items.length - 1 || busy || connecting}>{text.moveDown}</button>
+                <button type="button" onClick={() => onDuplicateQuestion(index)} disabled={busy || connecting}>{text.duplicate}</button>
+                <button
+                  type="button"
+                  aria-expanded={editingIndex === index}
+                  disabled={busy || connecting}
+                  onClick={() => setEditingIndex(editingIndex === index ? null : index)}
+                >
+                  {editingIndex === index ? text.doneEditing : text.editQuestion}
+                </button>
+                <button
+                  type="button"
+                  disabled={draft.items.length <= 1 || busy || connecting}
+                  onClick={() => {
+                    if (editingIndex === index) {
+                      setEditingIndex(null);
+                    }
+                    onDeleteQuestion?.(index);
+                  }}
+                >
+                  {text.deleteQuestion}
+                </button>
               </div>
             </li>
           ))}
@@ -166,7 +232,7 @@ export function PreviewView({
           <div className="email-list">
             <label htmlFor="sharing-emails">{text.emails}</label>
             <ul className="email-pills">
-              {mergeSharingEmails([], sharingEmails).map((address) => (
+              {parsedSharingEmails.map((address) => (
                 <li key={address.toLowerCase()}>
                   <span>{address}</span>
                   <button
@@ -217,6 +283,9 @@ export function PreviewView({
               }}
               placeholder="name@gmail.com, another@example.com"
             />
+            {missingSpecificEmails && (
+              <p className="inline-form-error" role="alert">{text.invalidEmails}</p>
+            )}
             {!lookupAccess.contacts && <button className="lookup-action" type="button" onClick={() => onConnectGoogle("contacts")}>{text.connectContacts}</button>}
             {lookupAccess.contacts && contactStatus === "loading" && sharingEmailInput.trim() && <span className="lookup-status" role="status">{text.lookupLoading}</span>}
             {lookupAccess.contacts && contactStatus === "error" && (
@@ -228,7 +297,7 @@ export function PreviewView({
             {lookupAccess.contacts && sharingEmailInput.trim() && contactMatches.query === sharingEmailInput.trim() && (
               <ul className="lookup-results" aria-live="polite">
                 {contactMatches.entries
-                  .filter((entry) => !mergeSharingEmails([], sharingEmails).some((address) => address.toLowerCase() === entry.email.toLowerCase()))
+                  .filter((entry) => !parsedSharingEmails.some((address) => address.toLowerCase() === entry.email.toLowerCase()))
                   .map((entry) => (
                     <li key={entry.email.toLowerCase()}>
                       <button
@@ -292,7 +361,7 @@ export function PreviewView({
                   </ul>
                 )}
                 {groupsLoaded && !groups.some((entry) => `${entry.name} ${entry.email}`.toLowerCase().includes(sharingGroupEmail.trim().toLowerCase())) && (
-                  <span className="lookup-status">{text.noGroups}</span>
+                  <span className="lookup-status" role="status">{text.noGroups}</span>
                 )}
                 {groupPageToken && (
                   <button className="lookup-action" type="button" disabled={groupsStatus === "loading"} onClick={() => onLoadGroups(groupPageToken)}>
@@ -335,11 +404,11 @@ export function PreviewView({
           ))}
         </div>
       )}
-      {email && <p className="account-label"><CheckCircle2 size={18} />{text.connected} {email}</p>}
+      {email && <p className="account-label"><CheckCircle2 size={18} aria-hidden="true" />{text.connected} {email}</p>}
       {partialLink && <div className="error-message" role="alert"><a href={partialLink} target="_blank" rel="noreferrer">{text.editPartial}</a></div>}
       <div className="preview-actions">
-        <button className="button primary" type="button" disabled={busy || connecting} onClick={onCreateForm}>
-          <Check size={18} />
+        <button className="button primary" type="button" disabled={busy || connecting || missingSpecificEmails} onClick={onCreateForm}>
+          <Check size={18} aria-hidden="true" />
           {busy ? (formMode === "edit" ? text.saving : text.creating) : connecting ? text.connecting : email ? (formMode === "edit" ? text.save : text.create) : text.connect}
         </button>
         <button className="button secondary" type="button" disabled={busy || connecting} onClick={onBack}>{text.change}</button>

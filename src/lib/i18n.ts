@@ -1,3 +1,5 @@
+import type { FormSpec } from "./form-spec";
+
 export const supportedLanguages = [
   { code: "en", label: "English", speechLocale: "en-IN", sttName: "English" },
   { code: "hi", label: "हिन्दी", speechLocale: "hi-IN", sttName: "Hindi" },
@@ -126,6 +128,14 @@ export type TranslationStrings = {
   loadFormFailed: string;
   loadResponsesFailed: string;
   defaultSuggestions: string[];
+  loggedOutDemos: Array<{ userPrompt: string; assistantReply: string; draft: FormSpec }>;
+  deleteQuestion: string;
+  editQuestion: string;
+  doneEditing: string;
+  questionTitleLabel: string;
+  requiredQuestion: string;
+  optionsLabel: string;
+  sharingConfirmedPrivate: string;
   nav: {
     home: string;
     about: string;
@@ -161,6 +171,7 @@ export type TranslationStrings = {
     privacy: {
       title: string;
       lead: string;
+      operatorHeading: string;
       sections: { heading: string; paragraphs?: string[]; items?: { label: string; body: string }[] }[];
       contactPromptPrefix: string;
       contactLink: string;
@@ -309,6 +320,113 @@ export const translations: Record<Language, TranslationStrings> = {
     loadFormFailed: "Could not load that form.",
     loadResponsesFailed: "Could not load responses.",
     defaultSuggestions: ["Add name and phone number", "Collect email addresses", "Choose who can respond"],
+    loggedOutDemos: [
+      {
+        userPrompt: "Create a workshop feedback form with participant name, a 1-5 overall rating, favorite session, and suggestions.",
+        assistantReply: "I drafted a 4-question Workshop Feedback Form. Review the preview on the right or ask for changes.",
+        draft: {
+          title: "Workshop Feedback Form",
+          description: "Share your thoughts to help us improve future workshops.",
+          collectEmail: false,
+          items: [
+            {
+              title: "Your name",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "How would you rate the overall workshop?",
+              type: "RADIO",
+              required: true,
+              options: ["1 - Poor", "2 - Fair", "3 - Good", "4 - Very good", "5 - Excellent"],
+            },
+            {
+              title: "Which session was your favorite?",
+              type: "RADIO",
+              required: true,
+              options: ["Opening Keynote", "Hands-on Lab", "Live Q&A Panel"],
+            },
+            {
+              title: "What could we improve for next time?",
+              type: "PARAGRAPH",
+              required: false,
+            },
+          ],
+        },
+      },
+      {
+        userPrompt: "Build an event RSVP form collecting emails, full name, attendance status, meal preference, and dietary notes.",
+        assistantReply: "Here is your Event RSVP Form with email collection enabled and 4 questions ready to review.",
+        draft: {
+          title: "Event RSVP",
+          description: "Please let us know if you can join us and share your meal preference.",
+          collectEmail: true,
+          items: [
+            {
+              title: "Full name",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "Will you be attending?",
+              type: "RADIO",
+              required: true,
+              options: ["Yes, I will attend", "No, I cannot make it"],
+            },
+            {
+              title: "Meal preference",
+              type: "RADIO",
+              required: false,
+              options: ["Vegetarian", "Vegan", "Non-vegetarian"],
+            },
+            {
+              title: "Allergies or dietary notes",
+              type: "PARAGRAPH",
+              required: false,
+            },
+          ],
+        },
+      },
+      {
+        userPrompt: "Make a job application form with email collection, full name, portfolio or LinkedIn URL, role interest, and a short pitch.",
+        assistantReply: "I put together a Job Application Form with email collection and 4 structured questions.",
+        draft: {
+          title: "Job Application",
+          description: "Tell us about your background and the role you are applying for.",
+          collectEmail: true,
+          items: [
+            {
+              title: "Full name",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "Portfolio or LinkedIn URL",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "Which role are you applying for?",
+              type: "RADIO",
+              required: true,
+              options: ["Frontend Engineer", "Product Designer", "Full-Stack Engineer"],
+            },
+            {
+              title: "Why are you a strong fit for this role?",
+              type: "PARAGRAPH",
+              required: true,
+            },
+          ],
+        },
+      },
+    ],
+    deleteQuestion: "Delete",
+    editQuestion: "Edit",
+    doneEditing: "Done",
+    questionTitleLabel: "Question text",
+    requiredQuestion: "Required",
+    optionsLabel: "Options (one per line)",
+    sharingConfirmedPrivate: "Restricted sharing is active as you chose.",
     nav: {
       home: "Home",
       about: "About",
@@ -348,6 +466,7 @@ export const translations: Record<Language, TranslationStrings> = {
       privacy: {
         title: "Privacy Policy",
         lead: "FormHelper is built to help you create and manage Google Forms without unnecessary data collection, ads, or tracking.",
+        operatorHeading: "1. Who operates FormHelper",
         contactPromptPrefix: "FormHelper is operated by Pratham Jaiswal (India). For privacy questions or data requests, please see the ",
         contactLink: "Contact",
         contactPromptSuffix: " page.",
@@ -546,6 +665,113 @@ export const translations: Record<Language, TranslationStrings> = {
     loadFormFailed: "फॉर्म लोड नहीं हो पाया।",
     loadResponsesFailed: "जवाब लोड नहीं हो पाए।",
     defaultSuggestions: ["नाम और फ़ोन नंबर जोड़ें", "ईमेल पता लें", "साझा करने के तरीके चुनें"],
+    loggedOutDemos: [
+      {
+        userPrompt: "एक वर्कशॉप फीडबैक फॉर्म बनाएं जिसमें प्रतिभागी का नाम, 1 से 5 की रेटिंग, पसंदीदा सत्र और सुझाव हों।",
+        assistantReply: "मैंने 4 प्रश्नों वाला वर्कशॉप फीडबैक फॉर्म तैयार किया है। दाईं ओर प्रीव्यू देखें या बदलाव बताएं।",
+        draft: {
+          title: "वर्कशॉप फीडबैक फॉर्म",
+          description: "आने वाली वर्कशॉप को बेहतर बनाने के लिए अपने विचार साझा करें।",
+          collectEmail: false,
+          items: [
+            {
+              title: "आपका नाम",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "आप इस वर्कशॉप को कुल मिलाकर कितनी रेटिंग देंगे?",
+              type: "RADIO",
+              required: true,
+              options: ["1 - खराब", "2 - ठीक-ठाक", "3 - अच्छा", "4 - बहुत अच्छा", "5 - उत्कृष्ट"],
+            },
+            {
+              title: "आपको कौन-सा सत्र सबसे ज़्यादा पसंद आया?",
+              type: "RADIO",
+              required: true,
+              options: ["मुख्य उद्बोधन", "प्रैक्टिकल लैब", "लाइव प्रश्नोत्तर पैनल"],
+            },
+            {
+              title: "अगली बार के लिए हम क्या सुधार कर सकते हैं?",
+              type: "PARAGRAPH",
+              required: false,
+            },
+          ],
+        },
+      },
+      {
+        userPrompt: "ईमेल संग्रह के साथ एक इवेंट RSVP फॉर्म बनाएं जिसमें पूरा नाम, उपस्थिति (हाँ/नहीं), भोजन की पसंद और डाइटरी नोट्स हों।",
+        assistantReply: "ईमेल संग्रह और 4 प्रश्नों के साथ आपका इवेंट RSVP फॉर्म तैयार है।",
+        draft: {
+          title: "इवेंट RSVP",
+          description: "कृपया बताएं कि क्या आप शामिल हो पाएंगे और अपनी भोजन की पसंद चुनें।",
+          collectEmail: true,
+          items: [
+            {
+              title: "पूरा नाम",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "क्या आप कार्यक्रम में शामिल होंगे?",
+              type: "RADIO",
+              required: true,
+              options: ["हाँ, मैं शामिल होऊँगा/होऊँगी", "नहीं, मैं नहीं आ पाऊँगा/पाऊँगी"],
+            },
+            {
+              title: "भोजन की पसंद",
+              type: "RADIO",
+              required: false,
+              options: ["शाकाहारी", "वीगन", "मांसाहारी"],
+            },
+            {
+              title: "एलर्जी या भोजन से जुड़े विशेष निर्देश",
+              type: "PARAGRAPH",
+              required: false,
+            },
+          ],
+        },
+      },
+      {
+        userPrompt: "ईमेल संग्रह के साथ नौकरी आवेदन फॉर्म बनाएं जिसमें पूरा नाम, पोर्टफोलियो या LinkedIn URL, पसंदीदा भूमिका और संक्षिप्त परिचय हो।",
+        assistantReply: "मैंने ईमेल संग्रह और 4 प्रश्नों के साथ नौकरी आवेदन फॉर्म तैयार कर दिया है।",
+        draft: {
+          title: "नौकरी आवेदन",
+          description: "अपने अनुभव और जिस भूमिका के लिए आप आवेदन कर रहे हैं, उसके बारे में बताएं।",
+          collectEmail: true,
+          items: [
+            {
+              title: "पूरा नाम",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "पोर्टफोलियो या LinkedIn URL",
+              type: "SHORT_TEXT",
+              required: true,
+            },
+            {
+              title: "आप किस भूमिका के लिए आवेदन कर रहे हैं?",
+              type: "RADIO",
+              required: true,
+              options: ["फ्रंटएंड इंजीनियर", "प्रोडक्ट डिज़ाइनर", "फुल-स्टैक इंजीनियर"],
+            },
+            {
+              title: "आप इस भूमिका के लिए उपयुक्त क्यों हैं?",
+              type: "PARAGRAPH",
+              required: true,
+            },
+          ],
+        },
+      },
+    ],
+    deleteQuestion: "हटाएं",
+    editQuestion: "संपादित करें",
+    doneEditing: "हो गया",
+    questionTitleLabel: "प्रश्न का टेक्स्ट",
+    requiredQuestion: "अनिवार्य",
+    optionsLabel: "विकल्प (प्रत्येक पंक्ति में एक)",
+    sharingConfirmedPrivate: "आपकी चुनी हुई सीमित शेयरिंग सक्रिय है।",
     nav: {
       home: "होम",
       about: "परिचय",
@@ -586,6 +812,7 @@ export const translations: Record<Language, TranslationStrings> = {
       privacy: {
         title: "गोपनीयता नीति",
         lead: "FormHelper बिना किसी अनावश्यक डेटा संग्रह, विज्ञापन या ट्रैकिंग के Google Forms बनाने और संभालने के लिए बनाया गया है।",
+        operatorHeading: "1. FormHelper कौन संचालित करता है",
         contactPromptPrefix: "FormHelper को Pratham Jaiswal (भारत) द्वारा संचालित किया जाता है। गोपनीयता से जुड़े सवालों या डेटा अनुरोधों के लिए कृपया ",
         contactLink: "संपर्क",
         contactPromptSuffix: " पेज देखें।",

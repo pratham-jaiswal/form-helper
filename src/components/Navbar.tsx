@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, ChevronDown, Languages, LockKeyhole, LogOut, Menu, Moon, SquarePen, Sun, X } from "lucide-react";
 import { useLanguage } from "../hooks/use-language";
 import {
@@ -56,6 +56,10 @@ export function Navbar({
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [themeToggling, setThemeToggling] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
+  const langTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuModalRef = useRef<HTMLDivElement>(null);
+  const wasMenuOpenRef = useRef(false);
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const hasPositionedIndicator = useRef(false);
@@ -147,12 +151,58 @@ export function Navbar({
   }, [activeHref, language]);
 
   useEffect(() => {
-    if (!menuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    const focusableSelector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    if (menuOpen) {
+      wasMenuOpenRef.current = true;
+      const modal = menuModalRef.current;
+      if (modal) {
+        const focusable = modal.querySelectorAll<HTMLElement>(focusableSelector);
+        focusable[0]?.focus();
+      }
+
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setMenuOpen(false);
+          return;
+        }
+        if (event.key !== "Tab" || !menuModalRef.current) return;
+
+        const focusable = Array.from(
+          menuModalRef.current.querySelectorAll<HTMLElement>(focusableSelector),
+        );
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (active === first || !menuModalRef.current.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !menuModalRef.current.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+
+      document.addEventListener("keydown", onKeyDown);
+      return () => document.removeEventListener("keydown", onKeyDown);
+    }
+
+    if (wasMenuOpenRef.current) {
+      wasMenuOpenRef.current = false;
+      const rafId = window.requestAnimationFrame(() => {
+        menuTriggerRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
   }, [menuOpen]);
 
   useEffect(() => {
@@ -237,7 +287,11 @@ export function Navbar({
       // Fallback to fixed positioning when popover API is unavailable
     }
 
-    const strokeRgb = nextTheme === "dark" ? "rgb(203, 213, 225)" : "rgb(51, 65, 85)";
+    const tokenStroke = getComputedStyle(document.documentElement)
+      .getPropertyValue("--contour-stroke")
+      .trim();
+    const strokeRgb =
+      tokenStroke || (nextTheme === "dark" ? "rgb(203, 213, 225)" : "rgb(51, 65, 85)");
     const startTime = performance.now();
     const {
       durationMs,
@@ -435,6 +489,36 @@ export function Navbar({
     );
   }
 
+  function handleLangListKeyDown(event: ReactKeyboardEvent<HTMLUListElement>) {
+    const options = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'),
+    );
+    if (options.length === 0) return;
+
+    const currentIndex = options.indexOf(document.activeElement as HTMLButtonElement);
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % options.length;
+      options[nextIndex].focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prevIndex = currentIndex <= 0 ? options.length - 1 : currentIndex - 1;
+      options[prevIndex].focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      options[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      options[options.length - 1].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setLangMenuOpen(false);
+      langTriggerRef.current?.focus();
+    }
+  }
+
   return (
     <>
       <header className="topbar">
@@ -470,6 +554,7 @@ export function Navbar({
           <div className="top-controls">
             <div className="language-menu" ref={langMenuRef}>
               <button
+                ref={langTriggerRef}
                 type="button"
                 className="language-trigger"
                 aria-label={text.language}
@@ -482,7 +567,12 @@ export function Navbar({
                 <ChevronDown className="pill-label-full" size={14} aria-hidden="true" />
               </button>
               {langMenuOpen && (
-                <ul className="language-popover" role="listbox" aria-label={text.language}>
+                <ul
+                  className="language-popover"
+                  role="listbox"
+                  aria-label={text.language}
+                  onKeyDown={handleLangListKeyDown}
+                >
                   {supportedLanguages.map((entry) => (
                     <li key={entry.code}>
                       <button
@@ -518,6 +608,7 @@ export function Navbar({
             </button>
 
             <button
+              ref={menuTriggerRef}
               type="button"
               className="icon-button mobile-menu-trigger"
               aria-label={text.nav.menu}
@@ -538,7 +629,13 @@ export function Navbar({
             if (event.target === event.currentTarget) setMenuOpen(false);
           }}
         >
-          <div className="modal-card menu-modal" role="dialog" aria-modal="true" aria-label={text.nav.menu}>
+          <div
+            ref={menuModalRef}
+            className="modal-card menu-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={text.nav.menu}
+          >
             <div className="menu-modal-head">
               <span className="menu-modal-title">FormHelper</span>
               <button type="button" className="icon-button menu-close-btn" aria-label={text.nav.close} onClick={() => setMenuOpen(false)}>

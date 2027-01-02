@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { CheckCircle2, Copy, ExternalLink, Plus } from "lucide-react";
+import type { SharingMode } from "./PreviewView";
 import type { TranslationStrings } from "../lib/i18n";
 
 export type FormResult = {
@@ -11,6 +12,7 @@ export type FormResult = {
 type SuccessViewProps = {
   result: FormResult;
   formMode: "create" | "edit";
+  sharingMode?: SharingMode;
   copied: boolean;
   manualCopy: boolean;
   text: TranslationStrings;
@@ -22,6 +24,7 @@ type SuccessViewProps = {
 export function SuccessView({
   result,
   formMode,
+  sharingMode,
   copied,
   manualCopy,
   text,
@@ -31,14 +34,18 @@ export function SuccessView({
 }: SuccessViewProps) {
   return (
     <section className="success-view" aria-labelledby="success-title">
-      <span className="success-icon"><CheckCircle2 size={38} strokeWidth={1.8} /></span>
+      <span className="success-icon"><CheckCircle2 size={38} strokeWidth={1.8} aria-hidden="true" /></span>
       <h1 id="success-title" ref={viewHeading} tabIndex={-1}>{text.done}</h1>
       <p>{formMode === "edit" ? text.saved : text.success}</p>
-      {result.sharing !== "anyone_with_link" && <p className="sharing-notice">{text.linkWarning}</p>}
+      {result.sharing !== "anyone_with_link" && (!sharingMode || sharingMode === "anyone") ? (
+        <p className="sharing-notice">{text.linkWarning}</p>
+      ) : sharingMode && sharingMode !== "anyone" ? (
+        <p className="sharing-notice is-confirmed">{text.sharingConfirmedPrivate}</p>
+      ) : null}
       <div className="success-actions">
-        <a className="button primary" href={result.editUrl} target="_blank" rel="noreferrer"><ExternalLink size={17} />{text.open}</a>
-        <button className="button secondary" type="button" onClick={onCopyLink}><Copy size={17} />{copied ? text.copied : text.copy}</button>
-        <button className="button text-button" type="button" onClick={onReset}><Plus size={17} />{text.newForm}</button>
+        <a className="button primary" href={result.editUrl} target="_blank" rel="noreferrer"><ExternalLink size={17} aria-hidden="true" />{text.open}</a>
+        <button className="button secondary" type="button" onClick={onCopyLink}><Copy size={17} aria-hidden="true" />{copied ? text.copied : text.copy}</button>
+        <button className="button text-button" type="button" onClick={onReset}><Plus size={17} aria-hidden="true" />{text.newForm}</button>
       </div>
       {manualCopy && (
         <label className="manual-copy">

@@ -29,11 +29,16 @@ export const metadata: Metadata = {
   },
 };
 
+const themeScript = `(function(){try{var s=localStorage.getItem("formhelper-theme");var t=s==="dark"||s==="light"?s:window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   const year = new Date().getFullYear();
   const yearLabel = year > 2026 ? `2026–${year}` : "2026";
   return (
     <html lang="en" className={`${manrope.variable} ${devanagari.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>
         <LanguageProvider initialLanguage="en">
           {children}

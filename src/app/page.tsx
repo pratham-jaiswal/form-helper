@@ -10,7 +10,7 @@ import { useLanguage } from "../hooks/use-language";
 import { useVoiceAssistant } from "../hooks/use-voice-assistant";
 import { formSpecSchema, type FormSpec } from "../lib/form-spec";
 import { isSupportedLanguage, translations } from "../lib/i18n";
-import { mergeSharingEmails } from "../lib/sharing-emails";
+import { isWorkspaceEmail, mergeSharingEmails } from "../lib/sharing-emails";
 
 type Message = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string }[] };
 type ExistingForm = { id: string; name: string; modifiedTime?: string };
@@ -62,18 +62,25 @@ export default function Home() {
   const [compactedCount, setCompactedCount] = useState(0);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [demoIndex, setDemoIndex] = useState(0);
+  const [demoPreview, setDemoPreview] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const operationId = useRef<string | null>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const transcriptEnd = useRef<HTMLDivElement>(null);
   const viewHeading = useRef<HTMLHeadingElement>(null);
+  const newChatButtonRef = useRef<HTMLButtonElement>(null);
+  const clearModalRef = useRef<HTMLDivElement>(null);
+  const wasClearOpenRef = useRef(false);
   const pushToast = useCallback((toastMessage: string, tone: "error" | "info" = "error") => {
     const id = createClientId();
     setToasts((previous) => [...previous.slice(-3), { id, message: toastMessage, tone }]);
-    window.setTimeout(() => {
-      setToasts((previous) => previous.filter((item) => item.id !== id));
-    }, 4500);
+    if (tone === "info") {
+      window.setTimeout(() => {
+        setToasts((previous) => previous.filter((item) => item.id !== id));
+      }, 4500);
+    }
   }, []);
 
   const showError = useCallback((msg: string) => {
@@ -81,6 +88,14 @@ export default function Home() {
   }, [pushToast]);
 
   const text = translations[language];
+  const demo = text.loggedOutDemos[demoIndex] ?? text.loggedOutDemos[0];
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setDemoIndex(Math.floor(Math.random() * text.loggedOutDemos.length));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [text.loggedOutDemos.length]);
   const voice = useVoiceAssistant(
     language,
     (transcript) => setMessage((previous) => previous ? `${previous} ${transcript}` : transcript),
@@ -97,6 +112,7 @@ export default function Home() {
           const state = JSON.parse(saved);
           const savedDraft = formSpecSchema.safeParse(state.draft);
           if (savedDraft.success) setDraft(savedDraft.data);
+          if (typeof state.message === "string") setMessage(state.message);
           if (Array.isArray(state.messages)) setMessages(state.messages.filter((entry: Message) => (entry.role === "user" || entry.role === "assistant") && typeof entry.content === "string").slice(-24));
           if (typeof state.conversationSummary === "string") setConversationSummary(state.conversationSummary);
           if (typeof state.compactedCount === "number" && state.compactedCount >= 0) setCompactedCount(state.compactedCount);
@@ -202,12 +218,46 @@ export default function Home() {
   }, [messages, busy, suggestions, draft]);
 
   useEffect(() => {
-    if (!confirmClearOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setConfirmClearOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    if (confirmClearOpen) {
+      wasClearOpenRef.current = true;
+      const cancelButton = clearModalRef.current?.querySelector<HTMLButtonElement>("button");
+      cancelButton?.focus();
+
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setConfirmClearOpen(false);
+          return;
+        }
+        if (event.key === "Tab" && clearModalRef.current) {
+          const focusables = Array.from(
+            clearModalRef.current.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          );
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (event.shiftKey) {
+            if (document.activeElement === first || !clearModalRef.current.contains(document.activeElement)) {
+              event.preventDefault();
+              last.focus();
+            }
+          } else if (document.activeElement === last || !clearModalRef.current.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      };
+      document.addEventListener("keydown", onKeyDown);
+      return () => document.removeEventListener("keydown", onKeyDown);
+    }
+
+    if (wasClearOpenRef.current) {
+      wasClearOpenRef.current = false;
+      if (newChatButtonRef.current && !newChatButtonRef.current.disabled) {
+        newChatButtonRef.current.focus();
+      }
+    }
   }, [confirmClearOpen]);
 
   useEffect(() => {
@@ -234,6 +284,7 @@ export default function Home() {
     const uncompactedHistory = messages.slice(compactedCount).slice(-24).map(({ role, content }) => ({ role, content }));
     setMessage("");
     setBusy(true);
+    setSuggestions([]);
     setMessages((previous) => [...previous, { role: "user" as const, content: value }].slice(-24));
     try {
       const response = await fetch("/api/agent", {
@@ -245,6 +296,11 @@ export default function Home() {
           ...(conversationSummary ? { summary: conversationSummary } : {}),
           draft,
           webSearch,
+          sharing: {
+            mode: sharingMode,
+            emails: mergeSharingEmails([], sharingEmails),
+            group: sharingGroupEmail || null,
+          },
         }),
       });
       const data = await response.json();
@@ -264,6 +320,24 @@ export default function Home() {
       const validatedDraft = data.form_spec === null ? null : formSpecSchema.safeParse(data.form_spec);
       if (validatedDraft && !validatedDraft.success) throw new Error("Invalid form");
       if (validatedDraft?.success) setDraft(validatedDraft.data);
+      if (data.sharing && typeof data.sharing === "object") {
+        const workspaceAccount = isWorkspaceEmail(email);
+        const mode = data.sharing.mode;
+        if (mode === "group" && !workspaceAccount) {
+          // Discard group sharing on personal accounts.
+        } else if (mode === "restricted" || mode === "anyone" || mode === "specific" || mode === "group") {
+          setSharingMode(mode);
+          if (mode === "specific" && Array.isArray(data.sharing.recipients)) {
+            const recipients = data.sharing.recipients.filter((recipient: unknown): recipient is string => typeof recipient === "string");
+            if (recipients.length > 0) {
+              setSharingEmails(mergeSharingEmails([], recipients.join(", ")).join(", "));
+            }
+          }
+          if (mode === "group" && typeof data.sharing.group === "string" && data.sharing.group.trim()) {
+            setSharingGroupEmail(data.sharing.group.trim());
+          }
+        }
+      }
       const aiSuggestions = Array.isArray(data.suggestions) ? data.suggestions.filter((suggestion: unknown): suggestion is string => typeof suggestion === "string").slice(0, 4) : [];
       setSuggestions(aiSuggestions.length ? aiSuggestions : text.defaultSuggestions);
       const sources = Array.isArray(data.sources) ? data.sources.filter((source: { title?: unknown; url?: unknown }) => typeof source.title === "string" && typeof source.url === "string" && source.url.startsWith("https://")).slice(0, 6) : [];
@@ -284,10 +358,11 @@ export default function Home() {
     } finally { setBusy(false); }
   }
 
-  async function connectGoogle(access?: LookupAccess) {
+  async function connectGoogle(access?: LookupAccess, starterPrompt?: string) {
     setConnecting(true);
     try {
-      sessionStorage.setItem("formhelper-draft", JSON.stringify({ draft, messages, conversationSummary, compactedCount, language, preview, operationId: operationId.current, sharingMode, sharingEmails, sharingEmailInput, sharingGroupEmail, formMode, selectedFormId, linkedSheetId }));
+      const nextMessage = typeof starterPrompt === "string" ? starterPrompt : message;
+      sessionStorage.setItem("formhelper-draft", JSON.stringify({ draft, messages, message: nextMessage, conversationSummary, compactedCount, language, preview, operationId: operationId.current, sharingMode, sharingEmails, sharingEmailInput, sharingGroupEmail, formMode, selectedFormId, linkedSheetId }));
       const response = await fetch(access ? `/api/auth/google/start?access=${access}` : "/api/auth/google/start", { method: "POST" });
       const data = await response.json();
       if (!response.ok || typeof data.url !== "string" || new URL(data.url).origin !== "https://accounts.google.com") {
@@ -376,7 +451,12 @@ export default function Home() {
       if (formMode === "edit") {
         showError(err instanceof Error && err.message && err.message !== "Invalid result" ? err.message : text.retry);
       } else {
-        showError(text.creationUncertain);
+        const messageText = err instanceof Error ? err.message : "";
+        const isUncertainFailure =
+          err instanceof TypeError ||
+          messageText === "Invalid result" ||
+          /timeout|network|fetch|50\d|unavailable/i.test(messageText);
+        showError(isUncertainFailure ? text.creationUncertain : (messageText || text.retry));
       }
     } finally { setBusy(false); }
   }
@@ -430,19 +510,6 @@ export default function Home() {
     }
   }
 
-  async function loadResponses() {
-    if (!selectedFormId || busy) return;
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/forms/${encodeURIComponent(selectedFormId)}/responses`, { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error("Unavailable");
-      setResponses(Array.isArray(data.responses) ? data.responses : []);
-    } catch {
-      showError(text.loadResponsesFailed);
-    } finally { setBusy(false); }
-  }
-
   async function copyLink() {
     if (!result) return;
     try { await navigator.clipboard.writeText(result.responderUrl); setCopied(true); setManualCopy(false); }
@@ -472,6 +539,36 @@ export default function Home() {
       ? { ...original, title: `${original.title} (copy)`, options: [...original.options] }
       : { ...original, title: `${original.title} (copy)` };
     items.splice(index + 1, 0, copy);
+    rememberDraft({ ...draft, items });
+  }
+
+  function deleteQuestion(index: number) {
+    if (!draft || draft.items.length <= 1) return;
+    if (index < 0 || index >= draft.items.length) return;
+    const items = draft.items.filter((_, itemIndex) => itemIndex !== index);
+    rememberDraft({ ...draft, items });
+  }
+
+  function updateQuestion(index: number, patch: { title?: string; required?: boolean; options?: string[] }) {
+    if (!draft) return;
+    const target = draft.items[index];
+    if (!target) return;
+    const items = draft.items.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      if ("options" in item) {
+        return {
+          ...item,
+          ...(patch.title !== undefined ? { title: patch.title } : {}),
+          ...(patch.required !== undefined ? { required: patch.required } : {}),
+          ...(patch.options !== undefined ? { options: patch.options } : {}),
+        };
+      }
+      return {
+        ...item,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.required !== undefined ? { required: patch.required } : {}),
+      };
+    });
     rememberDraft({ ...draft, items });
   }
 
@@ -514,6 +611,7 @@ export default function Home() {
           <SuccessView
             result={result}
             formMode={formMode}
+            sharingMode={sharingMode}
             copied={copied}
             manualCopy={manualCopy}
             text={text}
@@ -521,9 +619,9 @@ export default function Home() {
             onCopyLink={copyLink}
             onReset={reset}
           />
-        ) : preview && draft ? (
+        ) : preview && (email ? draft : demoPreview ? demo?.draft : null) ? (
           <PreviewView
-            draft={draft}
+            draft={(email ? draft : demo?.draft)!}
             draftHistoryCount={draftHistory.length}
             formMode={formMode}
             selectedFormId={selectedFormId}
@@ -547,10 +645,12 @@ export default function Home() {
             partialLink={partialLink}
             text={text}
             viewHeading={viewHeading}
-            onBack={() => setPreview(false)}
+            onBack={() => { setPreview(false); setDemoPreview(false); }}
             onUndo={undoDraft}
             onMoveQuestion={moveQuestion}
             onDuplicateQuestion={duplicateQuestion}
+            onDeleteQuestion={deleteQuestion}
+            onUpdateQuestion={updateQuestion}
             onRememberDraft={rememberDraft}
             onSelectSharingMode={(mode) => {
               setSharingMode(mode);
@@ -569,11 +669,11 @@ export default function Home() {
               });
             }}
             onLoadGroups={(pageToken) => void loadGroups(pageToken)}
-            onLoadResponses={() => void loadResponses()}
             onCreateForm={() => void createForm()}
           />
         ) : (
           <section className="conversation-view" aria-label={text.title}>
+            <h1 className="sr-only">{text.title}</h1>
             {!email && (
               <div className="auth-banner">
                 <div className="auth-banner-copy">
@@ -589,6 +689,7 @@ export default function Home() {
                   <span className="chat-account-email" title={email}>{email}</span>
                   <div className="chat-account-actions">
                     <button
+                      ref={newChatButtonRef}
                       type="button"
                       className="button secondary compact"
                       onClick={() => setConfirmClearOpen(true)}
@@ -634,12 +735,19 @@ export default function Home() {
                 )}
               </div>
             )}
-            <div className="conversation" ref={conversationRef} aria-live="polite" aria-relevant="additions text">
+            <div className="conversation" ref={conversationRef} role="log" aria-live="polite" aria-relevant="additions text">
               <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble">{text.greeting}</div></div>
-              {messages.map((entry, index) => <div className={`message-row ${entry.role}`} key={`${index}-${entry.role}`}>{entry.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span>}<div className="message-bubble">{entry.content}{entry.sources && entry.sources.length > 0 && <div className="message-sources"><strong>{text.sources}</strong>{entry.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} <ExternalLink size={14} /></a>)}</div>}</div></div>)}
+              {!email && demo && (
+                <>
+                  <div className="message-row user"><div className="message-bubble">{demo.userPrompt}</div></div>
+                  <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble">{demo.assistantReply}</div></div>
+                  <button className="review-link" type="button" onClick={() => { setDemoPreview(true); setPreview(true); }}><CheckCircle2 size={17} aria-hidden="true" />{text.previewButton}</button>
+                </>
+              )}
+              {messages.map((entry, index) => <div className={`message-row ${entry.role}`} key={`${index}-${entry.role}`}>{entry.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span>}<div className="message-bubble">{entry.content}{entry.sources && entry.sources.length > 0 && <div className="message-sources"><strong>{text.sources}</strong>{entry.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} <ExternalLink size={14} aria-hidden="true" /></a>)}</div>}</div></div>)}
+              {email && !busy && suggestions.length > 0 && <div className="suggestion-chips" aria-label={text.suggestedReplies}>{suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => applySuggestion(suggestion)}>{suggestion}</button>)}</div>}
               {busy && <div className="message-row assistant"><span className="assistant-avatar" aria-hidden="true"><Check size={17} strokeWidth={3} /></span><div className="message-bubble thinking">{text.thinking}</div></div>}
-              {draft && <button className="review-link" type="button" onClick={() => setPreview(true)}><CheckCircle2 size={17} />{text.previewButton}</button>}
-              {email && suggestions.length > 0 && <div className="suggestion-chips" aria-label={text.suggestedReplies}>{suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => applySuggestion(suggestion)}>{suggestion}</button>)}</div>}
+              {email && draft && <button className="review-link" type="button" onClick={() => setPreview(true)}><CheckCircle2 size={17} aria-hidden="true" />{text.previewButton}</button>}
               <div ref={transcriptEnd} />
             </div>
             <div className="composer-dock">
@@ -671,7 +779,7 @@ export default function Home() {
                       aria-label={!email ? text.loginToUse : text.send}
                       disabled={!email || !message.trim() || busy}
                     >
-                      <ArrowUp size={15} />
+                      <ArrowUp size={15} aria-hidden="true" />
                     </button>
                   </span>
                 </div>
@@ -707,7 +815,7 @@ export default function Home() {
                         disabled={!email || busy}
                         onClick={() => setWebSearch(!webSearch)}
                       >
-                        <Globe2 size={15} />
+                        <Globe2 size={15} aria-hidden="true" />
                         <span className="pill-label-full">{text.search}</span>
                         <span className="pill-label-short">{text.searchShort}</span>
                       </button>
@@ -723,7 +831,7 @@ export default function Home() {
                         disabled={!email}
                         onClick={() => { if (sound) voice.stopSpeaking(); setSound(!sound); }}
                       >
-                        {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                        {sound ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
                         <span className="pill-label-full">{text.voiceReplies}</span>
                         <span className="pill-label-short">{text.voiceRepliesShort}</span>
                       </button>
@@ -744,7 +852,7 @@ export default function Home() {
             if (event.target === event.currentTarget) setConfirmClearOpen(false);
           }}
         >
-          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="clear-chat-title">
+          <div ref={clearModalRef} className="modal-card" role="dialog" aria-modal="true" aria-labelledby="clear-chat-title">
             <h2 id="clear-chat-title">{text.newChat}</h2>
             <p>{text.clearChatPrompt}</p>
             <div className="modal-actions">
@@ -757,11 +865,11 @@ export default function Home() {
       {toasts.length > 0 && (
         <div className="toast-stack" aria-live="polite">
           {toasts.map((toast, idx) => (
-            <div key={toast.id} className={`toast-item ${toast.tone}${toast.expanded ? " is-expanded" : ""}`} style={{ ["--toast-index" as string]: toasts.length - 1 - idx }}>
+            <div key={toast.id} role={toast.tone === "error" ? "alert" : "status"} className={`toast-item ${toast.tone}${toast.expanded ? " is-expanded" : ""}`} style={{ ["--toast-index" as string]: toasts.length - 1 - idx }}>
               <button type="button" className="toast-body" onClick={() => toggleToastExpand(toast.id)} title={toast.message}>
                 <span>{toast.message}</span>
               </button>
-              <button type="button" className="toast-close" aria-label={text.dismiss} onClick={() => dismissToast(toast.id)}><X size={14} /></button>
+              <button type="button" className="toast-close" aria-label={text.dismiss} onClick={() => dismissToast(toast.id)}><X size={14} aria-hidden="true" /></button>
             </div>
           ))}
         </div>

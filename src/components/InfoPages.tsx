@@ -89,7 +89,7 @@ export function PrivacyView() {
       {englishGovernsNote && <p className="info-note">{englishGovernsNote}</p>}
 
       <section>
-        <h2>{language === "hi" ? "1. FormHelper कौन संचालित करता है" : "1. Who operates FormHelper"}</h2>
+        <h2>{copy.operatorHeading}</h2>
         <p>
           {copy.contactPromptPrefix}
           <Link href="/contact">{copy.contactLink}</Link>
